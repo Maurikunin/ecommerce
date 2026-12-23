@@ -1,0 +1,2202 @@
+<title>Tablero de ventas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tablero operativo — barra de carga arriba, KPIs, dos gráficos, ranking agrupado por SKU */
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --fg: #15191f; --muted: #5d6573; --line: #dfe2e8; --accent: #2949c7; --accent-soft: #e6ebfb;
+  --warn: #b25a00; --warn-soft: #fff1e0;
+  --q1: #2949c7; --q3: #1a9a8a; --q6: #d18a00; --q9: #c2477a; --q12: #6b3fb8; --qx: #9aa1ad;
+  --grid: #eceef2; --oc: #b9c0cc;
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1216; --panel: #171b21; --fg: #e8ebf0; --muted: #9aa2b0; --line: #2a303a; --accent: #7d97ff; --accent-soft: #1d2540;
+  --warn: #ffb45c; --warn-soft: #3a2a14;
+  --q1: #7d97ff; --q3: #3cc7b4; --q6: #f0b030; --q9: #ec79a6; --q12: #a988ec; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1216; --panel: #171b21; --fg: #e8ebf0; --muted: #9aa2b0; --line: #2a303a; --accent: #7d97ff; --accent-soft: #1d2540;
+  --warn: #ffb45c; --warn-soft: #3a2a14;
+  --q1: #7d97ff; --q3: #3cc7b4; --q6: #f0b030; --q9: #ec79a6; --q12: #a988ec; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.mono { font-family: var(--f-mono); font-size: 0.92em; }
+.num { font-variant-numeric: tabular-nums; }
+
+.load { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 760px) { .load { grid-template-columns: minmax(0, 1fr); } }
+.ml { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; }
+.ml .ic { flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--q6); color: var(--panel); display: grid; place-items: center; font-family: var(--f-display); font-weight: 800; font-size: 13px; }
+.ml .txt { flex: 1 1 260px; min-width: 0; }
+.ml .txt b { display: block; font-weight: 600; }
+.ml .txt span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.ml .txt span.bad { color: var(--warn); }
+.ml .txt span.ok { color: var(--q3); }
+.ml .ic.vt { font-size: 10.5px; }
+.fuentes { margin: 0 0 4px; }
+.fuentes > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0 10px; list-style: none; }
+.fuentes > summary::-webkit-details-marker { display: none; }
+.fuentes > summary b { font-family: var(--f-display); font-size: 15px; }
+.fuentes > summary b::before { content: "▸ "; color: var(--muted); }
+.fuentes[open] > summary b::before { content: "▾ "; }
+.fuentes > summary span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.cmap { flex: 1 1 100%; border-top: 1px solid var(--line); padding-top: 10px; }
+.cmap { min-width: 0; overflow-x: auto; }
+.cmap table.cm { max-width: 460px; }
+.cmap input { max-width: 100%; }
+.cmap input { width: 84px; font: inherit; text-align: right; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; }
+.cm-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.calc { margin-top: 28px; }
+.calc > summary { cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 15px; padding: 6px 0; }
+.calc h3 { font-size: 13.5px; margin: 14px 0 4px; }
+.calc ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.calc li { margin: 2px 0; }
+.btn[disabled] { opacity: .55; cursor: progress; }
+.drop b.inl { display: inline; }
+.drop .cmsg { display: block; margin-top: 4px; font-weight: 600; color: var(--q3); }
+.drop .cmsg.bad { color: var(--warn); }
+.drop { border: 2px dashed var(--line); border-radius: 10px; background: var(--panel); padding: 16px 18px; display: flex; gap: 14px; align-items: center; cursor: pointer; transition: border-color .15s, background .15s; min-width: 0; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.drop .ic { flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--accent); color: var(--panel); display: grid; place-items: center; font-family: var(--f-display); font-weight: 800; font-size: 13px; }
+.drop.sec .ic { background: var(--muted); }
+.drop b { display: block; font-weight: 600; }
+.drop span { color: var(--muted); font-size: 12.5px; }
+.status { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12.5px; color: var(--muted); }
+#st-file { overflow-wrap: anywhere; min-width: 0; }
+.status .save { color: var(--q3); font-weight: 500; }
+.status .save.bad { color: var(--warn); }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--q3); display: inline-block; margin-right: 6px; }
+.status.err .dot { background: var(--warn); }
+.status label { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.status input[type=date] { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.btn-link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.alert { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi .v { font-family: var(--f-display); font-weight: 700; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.kpi .h { font-size: 12.5px; color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.grid > .card.tall { grid-row: span 2; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.note { color: var(--muted); font-size: 12.5px; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font-family: var(--f-body); }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .15); padding: 6px 10px; font-size: 12px; white-space: nowrap; z-index: 5; }
+.tip .t1 { color: var(--muted); }
+
+.qsum { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qsum th, .qsum td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.qsum th:first-child, .qsum td:first-child { text-align: left; }
+.qsum th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.qbar { height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; margin-top: 4px; }
+.qbar i { display: block; height: 100%; }
+
+.exp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: var(--panel); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+.btn.ghost { background: var(--panel); color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exp-msg { font-size: 12.5px; color: var(--muted); }
+.exp-box { width: 100%; min-height: 120px; font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 8px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { font: inherit; font-family: var(--f-display); font-weight: 700; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 8px 14px 9px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabpanel { display: flex; flex-direction: column; gap: 20px; }
+.tabpanel[hidden], [hidden] { display: none !important; }
+.qnote { color: var(--accent); font-weight: 500; }
+.envbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.envbar-l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; min-width: 52px; }
+.envbar .controls { flex: 1 1 auto; }
+.geo-sum { display: flex; flex-wrap: wrap; gap: 8px; }
+.geo-sum .gs { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; display: flex; flex-direction: column; min-width: 0; }
+.geo-sum .gs b { font-family: var(--f-display); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.geo-sum .gs span { font-size: 12px; color: var(--muted); }
+.geo tr.gp { cursor: pointer; }
+.geo tr.gp:hover td { background: var(--accent-soft); }
+.geo tr.gp td:first-child { font-weight: 600; }
+.geo tr.gp td:first-child::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); transition: transform .15s; }
+.geo tr.gp.open td:first-child::before { transform: rotate(90deg); }
+.geo tr.gz td { background: var(--bg); font-size: 12.5px; }
+.geo tr.gz td:first-child { padding-left: 30px; }
+.geo tr.gz.pri td:first-child { font-weight: 600; }
+.geo tr.gzp { cursor: pointer; }
+.geo tr.gzp:hover td { background: var(--accent-soft); }
+.geo tr.gzp td:first-child::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); transition: transform .15s; }
+.geo tr.gzp.open td:first-child::before { transform: rotate(90deg); }
+.geo tr.gl td { font-size: 12px; color: var(--muted); }
+.geo tr.gl td:first-child { padding-left: 58px; color: var(--fg); }
+.geo .mini { display: inline-block; width: 60px; height: 7px; border-radius: 2px; background: var(--grid); overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.geo .mini i { display: block; height: 100%; background: var(--q3); }
+.env tr.pick { cursor: pointer; }
+.env tr.pick:hover td { background: var(--accent-soft); }
+.env tr.sel td { background: var(--accent-soft); }
+.env tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.env .tipo { font-weight: 600; }
+.env .tipo small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 999px; padding: 4px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip:focus-visible, .search:focus-visible, th button:focus-visible, .btn-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 6px 10px; flex: 1 1 200px; max-width: 320px; margin-left: auto; min-width: 0; }
+.tbox { max-height: 640px; overflow: auto; border-top: 1px solid var(--line); }
+.rank { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rank th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
+.rank th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.rank th[aria-sort] button { color: var(--fg); }
+.rank td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rank .r { text-align: right; white-space: nowrap; }
+.rank tr.grp td { border-top: 2px solid var(--line); }
+.rank .pos { font-family: var(--f-display); font-weight: 800; font-size: 15px; color: var(--muted); }
+.rank .sku { font-weight: 600; white-space: nowrap; }
+.rank .skutot { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.rank .tit { color: var(--muted); min-width: 220px; }
+.rank .pubc { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.na { color: var(--muted); }
+.rank td.devhi { color: var(--warn); font-weight: 600; }
+.rank a { color: var(--accent); text-decoration: none; }
+.rank a:hover { text-decoration: underline; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 9px; font-weight: 600; font-size: 12px; color: #fff; white-space: nowrap; }
+.pill.sd { background: var(--warn-soft) !important; color: var(--warn); }
+.ibar { display: inline-block; height: 7px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.empty { color: var(--muted); padding: 24px 8px; text-align: center; }
+@media (max-width: 640px) { .rank .hn { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .drop { transition: border-color .15s, background .15s; } }
+.pset { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; color: var(--muted); align-content: center; }
+.pset label { display: inline-flex; align-items: center; gap: 6px; }
+.pset select, .pset input, .stk-in, .evt input { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.pset input { width: 64px; }
+.stk-in { width: 78px; text-align: right; font-variant-numeric: tabular-nums; }
+.evt input[type=text] { width: 100%; min-width: 140px; }
+.st { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--grid); color: var(--muted); }
+.st.over { background: var(--warn-soft); color: var(--warn); }
+.st.low, .st.out { background: color-mix(in srgb, var(--q9) 16%, transparent); color: var(--q9); }
+.st.ok { background: color-mix(in srgb, var(--q3) 16%, transparent); color: var(--q3); }
+.recs .rgh { grid-column: 1 / -1; margin: 6px 0 0; font-family: var(--f-display); font-size: 14px; font-weight: 700; }
+.recs p.rgh { font-family: var(--f-body); font-weight: 400; }
+.recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.rec { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rec.over { border-left: 3px solid var(--warn); }
+.rec.low, .rec.out { border-left: 3px solid var(--q9); }
+.rec .rh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rec .rh b { font-weight: 700; }
+.rec .rh span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.rec .rf { font-size: 13px; }
+.rec ul { margin: 2px 0 0; padding-left: 18px; font-size: 13px; }
+.rec li { margin: 2px 0; }
+.ef { font-size: 12.5px; }
+.ef b { font-weight: 700; }
+.ef span { color: var(--muted); }
+.btn-x { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.btn-x:hover { color: var(--warn); border-color: var(--warn); }
+
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Tablero de ventas</h1>
+    <p class="sub">Ranking de ventas por SKU, canal, publicación, cuota y tipo de envío, con stock, proyección y eventos.</p>
+  </header>
+
+  <details class="fuentes" id="fuentes" open>
+  <summary><b>Fuentes de datos</b><span id="fuentes-res"></span></summary>
+  <section class="load" aria-label="Fuentes de datos">
+    <label class="drop" id="drop-ventas">
+      <input type="file" id="f-ventas" accept=".xlsx,.xls,.csv" multiple>
+      <div class="ic">XLSX</div>
+      <div><b>Cargar ventas</b><span>Soltá acá el reporte <b class="inl">Ventas AR</b> de Mercado Libre (las ventas de ese canal salen solo de ahí) o el Excel de <b class="inl">Pedidos</b> (de ahí se toman los demás canales). Se reconocen solos, podés subir varios a la vez y se suman sin duplicar. De Pedidos no se cargan los cancelados ni los de pago no aprobado; las devoluciones se guardan aparte para calcular el % por SKU.</span><span id="ventas-msg" class="cmsg" role="status" hidden></span></div>
+    </label>
+    <label class="drop sec" id="drop-cuotas">
+      <input type="file" id="f-cuotas" accept=".xlsx,.xls,.csv">
+      <div class="ic">%</div>
+      <div><b>Cuotas por archivo (respaldo)</b><span id="cuota-info">Archivo MLA · SKU · cuota (ITEM_ID, COST_OF_FINANCING_MARKETPLACE).</span><span id="cuota-msg" class="cmsg" role="status" hidden></span></div>
+    </label>
+    <div class="ml" id="ml-bar">
+      <div class="ic">ML</div>
+      <div class="txt"><b>Mercado Libre por API</b><span id="ml-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn" id="b-ml" disabled>Traer ventas nuevas</button>
+    </div>
+    <div class="ml" id="vt-bar">
+      <div class="ic vt">VTEX</div>
+      <div class="txt"><b>Tienda Randers por API (VTEX)</b><span id="vt-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn" id="b-vt" disabled>Traer pedidos nuevos</button>
+    </div>
+    <div class="ml" id="pub-bar">
+      <div class="ic">%</div>
+      <div class="txt"><b>Publicaciones y cuotas por API (Mercado Libre)</b><span id="pub-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn-x" id="b-cmap" aria-expanded="false" aria-controls="cmap">Tabla de cuotas</button>
+      <button type="button" class="btn" id="b-pub" disabled>Actualizar publicaciones</button>
+      <div class="cmap" id="cmap" hidden>
+        <p class="note">Cada publicación trae de Mercado Libre cuánto paga de financiación. Con esta tabla se traduce a cuotas: se toma la fila más cercana (hasta 0,5 puntos de diferencia). Cambiala cuando Mercado Libre cambie los porcentajes.</p>
+        <table class="rank cm"><thead><tr><th class="r">% financiación</th><th class="r">Cuotas</th><th class="r">Publicaciones</th><th></th></tr></thead><tbody id="t-cmap"></tbody></table>
+        <div class="cm-act"><button type="button" class="btn-x" id="b-cmap-add">Agregar fila</button><button type="button" class="btn" id="b-cmap-save">Guardar tabla</button><span id="cmap-msg" class="cmsg" role="status" hidden></span></div>
+        <p class="note" id="cmap-sin" hidden></p>
+      </div>
+    </div>
+  </section>
+  </details>
+
+  <div class="status" id="status">
+    <span id="st-file"><i class="dot"></i>—</span>
+    <span id="st-save" class="save">—</span>
+    <label for="d-desde">Desde <input type="date" id="d-desde"></label>
+    <label for="d-hasta">Hasta <input type="date" id="d-hasta"></label>
+    <label for="x-canc" hidden><input type="checkbox" id="x-canc" checked> Excluir canceladas</label>
+    <button type="button" class="btn-link" id="b-reset">Borrar datos guardados</button>
+  </div>
+  <div class="alert" id="alert" hidden></div>
+
+  <div class="tabs" role="tablist" aria-label="Vistas">
+    <button type="button" class="tab" role="tab" id="tb-sku" aria-controls="tab-sku" aria-selected="true" data-tab="sku">Ranking por SKU</button>
+    <button type="button" class="tab" role="tab" id="tb-envio" aria-controls="tab-envio" aria-selected="false" data-tab="envio">Por tipo de envío</button>
+    <button type="button" class="tab" role="tab" id="tb-stock" aria-controls="tab-stock" aria-selected="false" data-tab="stock">Stock y proyección</button>
+    <button type="button" class="tab" role="tab" id="tb-eventos" aria-controls="tab-eventos" aria-selected="false" data-tab="eventos">Eventos</button>
+  </div>
+
+  <div class="tabpanel" id="tab-sku" role="tabpanel" aria-labelledby="tb-sku">
+  <section class="kpis" aria-label="Totales">
+    <div class="kpi"><span class="l">Ingresos por productos</span><span class="v" id="k-ing">—</span><span class="h" id="k-ing-h">—</span></div>
+    <div class="kpi"><span class="l">Unidades</span><span class="v" id="k-uni">—</span><span class="h" id="k-uni-h">—</span></div>
+    <div class="kpi"><span class="l">SKU líder</span><span class="v" id="k-top">—</span><span class="h" id="k-top-h">—</span></div>
+    <div class="kpi"><span class="l">Ingresos en 1 cuota</span><span class="v" id="k-1x">—</span><span class="h" id="k-1x-h">—</span></div>
+    <div class="kpi"><span class="l">Devoluciones</span><span class="v" id="k-dev">—</span><span class="h" id="k-dev-h">—</span></div>
+  </section>
+
+  <div class="grid">
+    <section class="card tall">
+      <h2>Top 15 SKU por ingresos, abierto por publicación</h2>
+      <p class="note">Cada tramo es un MLA coloreado por su cuota; los otros canales y las ventas de Mercado Libre sin MLA van en gris. Pasá el mouse para ver el detalle.</p>
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="c-sku"></div>
+    </section>
+    <section class="card">
+      <h2>Resumen por canal</h2>
+      <p class="note">Ingresos y unidades de cada canal de venta, según el filtro de envío y fechas.</p>
+      <table class="qsum"><thead><tr><th>Canal</th><th>Ventas</th><th>Unid.</th><th>Ingresos</th><th>%</th></tr></thead><tbody id="t-canal"></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Resumen por cuota</h2>
+      <p class="note">Solo Mercado Libre: MLAs con venta, unidades e ingresos según la cuota asignada.</p>
+      <table class="qsum"><thead><tr><th>Cuota</th><th>MLAs</th><th>Unid.</th><th>Ingresos</th><th>%</th></tr></thead><tbody id="t-cuota"></tbody></table>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Ranking completo: SKU y sus publicaciones de mayor a menor venta</h2>
+    <p class="note">Los SKU se ordenan por ingresos totales; dentro de cada SKU, sus MLAs y los otros canales de mayor a menor.</p>
+    <div class="exp">
+      <button type="button" class="btn" id="b-copy">Descargar ranking (CSV)</button>
+      <button type="button" class="btn ghost" id="b-copy-sku">Descargar resumen por SKU (CSV)</button>
+      <button type="button" class="btn ghost" id="b-sku-mla">Descargar todos los MLA por SKU (CSV)</button>
+      <span class="exp-msg" id="copy-msg" role="status">Descarga lo que muestra la tabla, con los filtros aplicados. «Todos los MLA por SKU» suma los MLA del archivo de cuotas aunque no hayan vendido; si buscaste un SKU, baja solo ese. Se abre directo en Excel.</span>
+      <textarea class="exp-box" id="copy-box" aria-label="Ranking para copiar" readonly hidden></textarea>
+    </div>
+    <div class="envbar"><span class="envbar-l">Canal</span><div class="controls canalchips" role="group" aria-label="Filtrar por canal"></div></div>
+    <div class="envbar"><span class="envbar-l">Envío</span><div class="controls envchips" role="group" aria-label="Filtrar por tipo de envío"></div></div>
+    <div class="envbar"><span class="envbar-l">Cuota</span><div class="controls" role="group" aria-label="Filtrar por cuota" id="chips"></div></div>
+    <div class="tbox">
+      <table class="rank" id="rank-main">
+        <thead><tr>
+          <th class="r"><button type="button" data-sort="puesto">#</button></th>
+          <th><button type="button" data-sort="sku">SKU</button></th>
+          <th><button type="button" data-sort="mla">Publicación / canal</button></th>
+          <th class="hn">Título</th>
+          <th><button type="button" data-sort="cuota">Cuota</button></th>
+          <th class="r"><button type="button" data-sort="ventas">Ventas</button></th>
+          <th class="r"><button type="button" data-sort="unidades">Unid.</button></th>
+          <th class="r"><button type="button" data-sort="devPct">Devol.</button></th>
+          <th class="r"><button type="button" data-sort="ingresos">Ingresos</button></th>
+          <th class="r hn">% del SKU</th>
+          <th class="r"><button type="button" data-sort="canalShare">% del total</button></th>
+        </tr></thead>
+        <tbody id="t-rank"></tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+
+  <div class="tabpanel" id="tab-envio" role="tabpanel" aria-labelledby="tb-envio" hidden>
+    <section class="kpis" aria-label="Totales por envío">
+      <div class="kpi"><span class="l">Tipo de envío líder</span><span class="v" id="ke-top">—</span><span class="h" id="ke-top-h">—</span></div>
+      <div class="kpi"><span class="l">Ingresos por productos</span><span class="v" id="ke-ing">—</span><span class="h" id="ke-ing-h">—</span></div>
+      <div class="kpi"><span class="l">Tipos de envío con venta</span><span class="v" id="ke-n">—</span><span class="h" id="ke-n-h">—</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Ranking de tipos de envío</h2>
+      <p class="note qnote" id="env-q-note" hidden></p>
+      <p class="note">Ordenado por ingresos. Tocá una fila o un tipo de envío del ranking de abajo para ver solo ese; sumá otros tocándolos. En las ventas en paquete, cada producto toma el envío del paquete.</p>
+      <div class="tbox">
+        <table class="rank env">
+          <thead><tr><th class="r">#</th><th>Tipo de envío</th><th class="r">Ventas</th><th class="r">Unid.</th><th class="r">Ingresos</th><th class="r">% ingresos</th><th class="r hn">Ticket prom.</th><th class="r hn">SKUs</th><th class="r hn">MLAs</th></tr></thead>
+          <tbody id="t-envio"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="geo-card">
+      <h2 id="geo-title">Distribución geográfica</h2>
+      <p class="note">Dónde se entregan las ventas, según la provincia y el código postal de entrega. Tocá una provincia para ver sus ciudades principales y el interior, y tocá una zona para ver sus localidades. Respeta los filtros de envío, canal, fechas y búsqueda.</p>
+      <div class="geo-sum" id="geo-sum"></div>
+      <p class="note" id="geo-sd" hidden></p>
+      <div class="exp">
+        <button type="button" class="btn ghost" id="b-geo-all">Abrir todas</button>
+        <button type="button" class="btn ghost" id="b-geo-csv">Descargar distribución (CSV)</button>
+        <span class="exp-msg" id="copy-msg-geo" role="status"></span>
+        <textarea class="exp-box" id="copy-box-geo" aria-label="Distribución para copiar" readonly hidden></textarea>
+      </div>
+      <div class="tbox">
+        <table class="rank geo">
+          <thead><tr><th>Provincia / zona</th><th class="r">Ventas</th><th class="r">Unid.</th><th class="r">Ingresos</th><th class="r">% ingresos</th><th class="r hn">Ciudades principales</th><th class="r hn">Ticket prom.</th></tr></thead>
+          <tbody id="t-geo"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 id="env-title">Ranking de SKU y MLA por tipo de envío</h2>
+      <p class="note">Los SKU se ordenan por ingresos dentro del tipo de envío elegido; dentro de cada SKU, sus MLAs de mayor a menor, con su cuota.</p>
+      <div class="exp">
+        <button type="button" class="btn" id="b-copy-env">Descargar ranking de este envío (CSV)</button>
+        <button type="button" class="btn ghost" id="b-copy-envsum">Descargar tipos de envío (CSV)</button>
+        <span class="exp-msg" id="copy-msg-env" role="status">Descarga lo que muestra la tabla. Se abre directo en Excel.</span>
+        <textarea class="exp-box" id="copy-box-env" aria-label="Ranking por envío para copiar" readonly hidden></textarea>
+      </div>
+      <div class="envbar"><span class="envbar-l">Canal</span><div class="controls canalchips" role="group" aria-label="Filtrar por canal"></div></div>
+      <div class="controls"><div class="controls envchips" role="group" aria-label="Filtrar por tipo de envío"></div><input type="search" class="search" id="q-env" placeholder="Buscar SKU, MLA o título" aria-label="Buscar SKU, MLA o título"></div>
+      <div class="tbox">
+        <table class="rank">
+          <thead><tr><th class="r">#</th><th>SKU</th><th>Publicación / canal</th><th class="hn">Título</th><th>Cuota</th><th class="r">Ventas</th><th class="r">Unid.</th><th class="r">Devol.</th><th class="r">Ingresos</th><th class="r hn">% del SKU</th><th class="r">% del total</th></tr></thead>
+          <tbody id="t-rank-env"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="tabpanel" id="tab-stock" role="tabpanel" aria-labelledby="tb-stock" hidden>
+    <section class="load" aria-label="Cargar stock">
+      <label class="drop" id="drop-stock">
+        <input type="file" id="f-stock" accept=".xlsx,.xls,.csv">
+        <div class="ic">STK</div>
+        <div><b>Cargar stock</b><span id="stock-info">Un Excel o CSV con una columna SKU y otra de stock (Stock, Disponible, Cantidad o Existencia). También podés editar el stock en la tabla.</span><span id="stock-msg" class="cmsg" role="status" hidden></span></div>
+      </label>
+      <div class="ml pset">
+        <label for="p-h">Proyectar <select id="p-h"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="180">180 días</option></select></label>
+        <label for="p-over">Sobrestock si cubre más de <input type="number" id="p-over" min="15" step="15"> días</label>
+        <label for="p-under">Reponer si cubre menos de <input type="number" id="p-under" min="5" step="5"> días</label>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Proyección">
+      <div class="kpi"><span class="l" id="kp-l">Venta proyectada</span><span class="v" id="kp-u">—</span><span class="h" id="kp-u-h">—</span></div>
+      <div class="kpi"><span class="l">Ingresos proyectados</span><span class="v" id="kp-i">—</span><span class="h" id="kp-i-h">—</span></div>
+      <div class="kpi"><span class="l">Para reponer</span><span class="v" id="kp-r">—</span><span class="h" id="kp-r-h">—</span></div>
+      <div class="kpi"><span class="l">Sobrestock</span><span class="v" id="kp-s">—</span><span class="h" id="kp-s-h">—</span></div>
+    </section>
+    <p class="note" id="proj-eventos"></p>
+
+    <section class="card">
+      <h2>Recomendaciones</h2>
+      <p class="note">Primero lo que más plata inmoviliza o más ventas te hace perder. Se calculan con todas las ventas no canceladas de todos los canales, sin los filtros de las otras solapas.</p>
+      <div class="recs" id="recs"></div>
+    </section>
+
+    <section class="card">
+      <h2>Stock y proyección por SKU</h2>
+      <p class="note">Venta diaria: promedio de los últimos 28 y 90 días sin contar eventos. La proyección suma el efecto de los eventos que caen en el período, medido en tus ventas pasadas.</p>
+      <div class="exp">
+        <button type="button" class="btn" id="b-stock-csv">Descargar proyección (CSV)</button>
+        <button type="button" class="btn ghost" id="b-stock-tpl">Descargar planilla de stock (CSV)</button>
+        <span class="exp-msg" id="copy-msg-stock" role="status">La planilla trae todos tus SKU con el stock cargado: completala y volvé a subirla.</span>
+        <textarea class="exp-box" id="copy-box-stock" aria-label="Proyección para copiar" readonly hidden></textarea>
+      </div>
+      <div class="controls" role="group" aria-label="Filtrar por estado" id="chips-stock"><input type="search" class="search" id="q-stock" placeholder="Buscar SKU o título" aria-label="Buscar SKU o título"></div>
+      <div class="tbox">
+        <table class="rank" id="t-stock-main">
+          <thead><tr>
+            <th><button type="button" data-ssort="sku">SKU</button></th>
+            <th class="hn">Título</th>
+            <th class="r"><button type="button" data-ssort="stock">Stock</button></th>
+            <th class="r"><button type="button" data-ssort="rate">Venta/día</button></th>
+            <th class="r"><button type="button" data-ssort="proj" id="th-proj">Proyección</button></th>
+            <th class="r"><button type="button" data-ssort="cov">Cobertura</button></th>
+            <th class="r hn">Se agota</th>
+            <th><button type="button" data-ssort="est">Estado</button></th>
+            <th class="r hn"><button type="button" data-ssort="devPct">Devol. 180 d</button></th>
+            <th class="r hn"><button type="button" data-ssort="valor">Stock en $</button></th>
+          </tr></thead>
+          <tbody id="t-stock"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="tabpanel" id="tab-eventos" role="tabpanel" aria-labelledby="tb-eventos" hidden>
+    <section class="card">
+      <h2>Eventos especiales</h2>
+      <p class="note">Cargá las fechas de cada evento, pasadas y próximas, con el mismo nombre. Con las pasadas se mide cuánto se multiplican tus ventas frente a los 28 días previos; ese efecto se aplica a las próximas en la proyección. Un evento nuevo sin historial no suma nada hasta que tenga una fecha pasada.</p>
+      <div class="exp">
+        <button type="button" class="btn" id="b-ev-add">Agregar evento</button>
+        <button type="button" class="btn ghost" id="b-ev-sug" hidden>Cargar fechas sugeridas</button>
+        <span class="exp-msg" id="ev-msg" role="status"></span>
+      </div>
+      <div class="tbox">
+        <table class="rank evt">
+          <thead><tr><th>Evento</th><th>Desde</th><th>Hasta</th><th class="r">Días</th><th>Efecto en ventas</th><th></th></tr></thead>
+          <tbody id="t-eventos"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <details class="calc card" id="calc">
+    <summary>Cómo se calcula</summary>
+    <h3>De dónde sale cada canal</h3>
+    <ul>
+      <li><b>Mercado Libre:</b> solo del reporte "Ventas AR" y de la API de Mercado Libre. Las filas de Mercado Libre del Excel de Pedidos se ignoran.</li>
+      <li><b>Tienda Randers:</b> de la API de VTEX en el período que esta cubre; antes, del Excel de Pedidos.</li>
+      <li><b>Los demás canales:</b> del Excel de Pedidos.</li>
+      <li><b>Nombres de canal:</b> Vtex se muestra como "Tienda Randers" y Tienda Nube como "Tienda Bebesit".</li>
+    </ul>
+    <h3>Qué se cuenta</h3>
+    <ul>
+      <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
+      <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
+      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre, estados que hablan de devolución, reembolso al comprador o no entregado. En VTEX, factura de devolución. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
+      <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
+    </ul>
+    <h3>Tipos de envío</h3>
+    <ul>
+      <li><b>Mercado Envíos:</b> incluye "Colecta de Mercado Envíos" y "Mercado Envíos (sin detalle)".</li>
+      <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
+      <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano" y "Envio-Pack".</li>
+    </ul>
+    <h3>Números</h3>
+    <ul>
+      <li><b>Ingresos:</b> precio por cantidad de cada línea, sin envío.</li>
+      <li><b>% del total:</b> ingresos de la fila sobre el total de lo que se ve con los filtros actuales.</li>
+      <li><b>% devoluciones:</b> unidades devueltas sobre unidades vendidas más devueltas.</li>
+      <li><b>Cuota de un MLA:</b> sale del % de financiación que informa Mercado Libre, traducido con la "Tabla de cuotas". Si la API no lo trae, se usa el archivo de cuotas.</li>
+      <li><b>Proyección:</b> ritmo diario = 0,6 × promedio de los últimos 28 días + 0,4 × promedio de los últimos 90, sin días de eventos. Los eventos futuros suman el aumento medido en eventos anteriores.</li>
+      <li><b>Ubicación:</b> provincia, localidad y código postal de entrega. Si faltan, se usa la dirección de facturación. Nunca se guardan nombres ni calles.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+// sin datos de ejemplo: todo sale de la base guardada, de los Excel y de las API
+const SEED = { cuotas: {}, cuotaSkus: {}, lineas: [], archivo: '' };
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const Q = [1, 3, 6, 9, 12];
+const qVar = (q) => Q.includes(q) ? `var(--q${q})` : 'var(--qx)';
+const qCss = (q) => getComputedStyle(document.documentElement).getPropertyValue(Q.includes(q) ? `--q${q}` : '--qx').trim();
+const fARS = (v) => '$ ' + Math.round(v).toLocaleString('es-AR');
+const fM = (v) => '$ ' + (v / 1e6).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
+const fInt = (v) => Number(v).toLocaleString('es-AR');
+const fPct = (v) => (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+const MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+function parseFecha(s) {
+  if (s instanceof Date) return s;
+  const m = String(s || '').match(/(\d{1,2}) de (\p{L}+) de (\d{4})(?:\D+(\d{1,2}):(\d{2}))?/u);
+  if (!m) return null;
+  const d = new Date(+m[3], (MESES[m[2].toLowerCase()] || 1) - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+  return isNaN(d) ? null : d;
+}
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const toNum = (v) => { if (v == null || v === '') return null; if (typeof v === 'number') return v; const s = String(v).replace(/[^\d,.\-]/g, ''); const n = s.includes(',') && s.lastIndexOf(',') > s.lastIndexOf('.') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s.replace(/,/g, '')); return isNaN(n) ? null : n; };
+const normCuota = (v) => { const n = parseInt(String(v ?? '').replace(/x/i, '').trim(), 10); return isNaN(n) ? null : n; };
+
+// nombres de envío que se muestran distinto a como vienen en el reporte
+const RENOMBRE_ENVIO = {
+  'Transportista OCA LOG': 'Envío a tu cuenta',
+  'Colecta de Mercado Envíos': 'Mercado Envíos', 'Mercado Envíos (sin detalle)': 'Mercado Envíos',
+  'Sin forma de entrega': 'Envío a tu cuenta', 'Prioritario': 'Envío a tu cuenta', 'Sin dato de envío': 'Envío a tu cuenta'
+};
+// además, por nombre sin mayúsculas ni acentos
+const RENOMBRE_ENVIO_N = { 'envio a domicilio estandar': 'EnvioPack', 'retiro en sucursal urbano': 'EnvioPack', 'envio-pack': 'EnvioPack', 'enviopack': 'EnvioPack' };
+const sinAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const normEnvio = (e) => (e && (RENOMBRE_ENVIO[e] || RENOMBRE_ENVIO_N[sinAcento(e)])) || e || 'Envío a tu cuenta';
+const envKey = (l) => l.envio || 'Envío a tu cuenta';
+// ---------- zonas geográficas (provincia + código postal) ----------
+const PROVINCIAS = ['CABA', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
+const PROV_N = new Map(PROVINCIAS.map((p) => [p.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), p]));
+function provNorm(s) {
+  const k = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!k) return '';
+  if (/capital federal|^caba$|ciudad autonoma|ciudad de buenos aires/.test(k)) return 'CABA';
+  if (/tierra del fuego/.test(k)) return 'Tierra del Fuego';
+  return PROV_N.get(k) || '';
+}
+// ciudades principales de cada provincia por rango de código postal; el resto es "Interior de …"
+const ZONAS = {
+  'Buenos Aires': [[1600, 1899, 'Gran Buenos Aires'], [1900, 1925, 'Gran La Plata'], [7600, 7612, 'Mar del Plata'], [8000, 8003, 'Bahía Blanca']],
+  'Córdoba': [[5000, 5022, 'Córdoba Capital'], [5800, 5801, 'Río Cuarto']],
+  'Santa Fe': [[2000, 2013, 'Rosario'], [3000, 3009, 'Santa Fe Capital']],
+  'Mendoza': [[5500, 5539, 'Gran Mendoza']],
+  'Tucumán': [[4000, 4109, 'Gran San Miguel de Tucumán']],
+  'Salta': [[4400, 4409, 'Salta Capital']],
+  'Jujuy': [[4600, 4612, 'San Salvador de Jujuy']],
+  'Neuquén': [[8300, 8302, 'Neuquén Capital']],
+  'Río Negro': [[8400, 8402, 'Bariloche'], [8324, 8324, 'Cipolletti'], [8332, 8332, 'General Roca'], [8500, 8501, 'Viedma']],
+  'Entre Ríos': [[3100, 3101, 'Paraná'], [3200, 3201, 'Concordia'], [3260, 3260, 'Concepción del Uruguay']],
+  'Corrientes': [[3400, 3401, 'Corrientes Capital']],
+  'Misiones': [[3300, 3304, 'Posadas']],
+  'Chaco': [[3500, 3504, 'Gran Resistencia']],
+  'Formosa': [[3600, 3600, 'Formosa Capital']],
+  'Santiago del Estero': [[4200, 4200, 'Santiago del Estero Capital'], [4300, 4300, 'La Banda']],
+  'Catamarca': [[4700, 4700, 'Catamarca Capital']],
+  'La Rioja': [[5300, 5300, 'La Rioja Capital']],
+  'San Juan': [[5400, 5419, 'Gran San Juan']],
+  'San Luis': [[5700, 5700, 'San Luis Capital'], [5730, 5730, 'Villa Mercedes']],
+  'La Pampa': [[6300, 6300, 'Santa Rosa']],
+  'Chubut': [[9000, 9001, 'Comodoro Rivadavia'], [9100, 9100, 'Trelew'], [9120, 9120, 'Puerto Madryn'], [9103, 9103, 'Rawson']],
+  'Santa Cruz': [[9400, 9400, 'Río Gallegos'], [9011, 9011, 'Caleta Olivia']],
+  'Tierra del Fuego': [[9410, 9410, 'Ushuaia'], [9420, 9420, 'Río Grande']]
+};
+const cpNum = (v) => { const m = String(v ?? '').match(/(\d{4})/); return m ? +m[1] : null; };
+// devuelve { prov, zona, principal }
+function zonaDe(provTxt, cp) {
+  let prov = provNorm(provTxt);
+  if (cp != null && cp >= 1000 && cp <= 1499 && (!prov || prov === 'Buenos Aires')) prov = 'CABA';
+  if (!prov) return { prov: 'Sin dato', zona: 'Sin dato de ubicación', principal: null };
+  if (prov === 'CABA') return { prov, zona: 'CABA', principal: true };
+  for (const [a, b, nombre] of (ZONAS[prov] || [])) if (cp != null && cp >= a && cp <= b) return { prov, zona: nombre, principal: true };
+  return { prov, zona: cp == null ? `${prov} (sin código postal)` : `Interior de ${prov}`, principal: cp == null ? null : false };
+}
+
+// ---------- estado ----------
+let state = {
+  cuotas: SEED.cuotas, cuotaSkus: SEED.cuotaSkus || {}, cuotaStamp: null, cuotasArchivo: '',
+  lineas: null, archivos: [], ejemplo: true, stamp: null, actualizado: null,
+  pedidos: [], pedArchivos: [], pedStamp: null, pedActualizado: null, skuTit: {},
+  vtex: [], vtSync: null, vtStamp: null,
+  pubs: {}, pubSync: null, pubStamp: null, cuotaMap: null,
+  stock: {}, stockArchivo: '', stockActualizado: null, eventos: [], eventosCargados: false, proj: { h: 60, over: 120, under: 30 },
+  cuota: 'todas', envioSel: null, canalSel: null, q: '', sort: null, dir: 1, desde: '', hasta: '', exclCanc: true
+};
+function seedLineas() { return SEED.lineas.map(([venta, fecha, estado, sku, mla, titulo, unidades, ingresos, envio]) => ({ venta, fecha: fecha && !isNaN(new Date(fecha)) ? new Date(fecha) : parseFecha(fecha), estado, sku, mla, titulo, unidades, ingresos, envio: normEnvio(envio) })); }
+state.lineas = seedLineas(); state.archivos = [];
+
+// ---------- guardado: base de datos de la página (compartida), con respaldo en el navegador ----------
+const CHUNK = 600;
+const okDate = (d) => d instanceof Date && !isNaN(d);
+const packL = (l) => [l.venta, okDate(l.fecha) ? l.fecha.toISOString() : null, l.estado, l.sku, l.mla, l.titulo, l.unidades, Math.round(l.ingresos * 100) / 100, l.envio || null, l.prov || '', l.ciudad || '', l.cp ?? null];
+const unpackL = (a) => ({ venta: a[0], fecha: a[1] && okDate(new Date(a[1])) ? new Date(a[1]) : null, estado: a[2], sku: a[3], mla: a[4], titulo: a[5], unidades: a[6], ingresos: a[7], envio: normEnvio(a[8]), prov: a[9] || '', ciudad: a[10] || '', cp: a[11] ?? null });
+let DB = null, metaChunks = 0;
+const savedSigs = [], savedStamps = [];
+function saveMsg(txt, bad) { const s = document.getElementById('st-save'); if (!s) return; s.textContent = txt; s.classList.toggle('bad', !!bad); }
+const fechaHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : hm(d); };
+function savedLabel() { return state.ejemplo ? 'Todavía no hay ventas cargadas.' : `Guardado${state.actualizado ? ' el ' + fechaHora(state.actualizado) : ''}. Se mantiene al recargar.`; }
+
+async function saveVentas() {
+  const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+  state.stamp = stamp; state.actualizado = new Date().toISOString();
+  if (!DB) { LS.set('rk.lineas', { lineas: state.lineas.map(packL), archivos: state.archivos, actualizado: state.actualizado }); saveMsg(DB === null ? 'Guardado solo en este navegador.' : savedLabel()); return; }
+  saveMsg('Guardando…');
+  try {
+    const packed = state.lineas.map(packL); const n = Math.ceil(packed.length / CHUNK);
+    const parts = Array.from({ length: n }, (_, i) => packed.slice(i * CHUNK, (i + 1) * CHUNK));
+    const sigs = parts.map((p) => JSON.stringify(p));
+    const changed = parts.map((_, i) => sigs[i] !== savedSigs[i]).reduce((a, c, i) => (c ? a.concat(i) : a), []);
+    const stamps = Array.from({ length: n }, (_, i) => savedStamps[i] || stamp);
+    for (let k = 0; k < changed.length; k++) { const i = changed[k]; saveMsg(`Guardando… ${Math.round(100 * k / changed.length)}%`); await DB.doc(LCOL + '/c' + i).set({ filas: parts[i], stamp }); stamps[i] = stamp; savedSigs[i] = sigs[i]; savedStamps[i] = stamp; }
+    await DB.doc('estado/meta').set({ coll: LCOL, archivos: state.archivos, chunks: n, total: packed.length, stamp, stamps, actualizado: state.actualizado, sync: state.sync || null });
+    for (let i = n; i < metaChunks; i++) await DB.doc(LCOL + '/c' + i).delete();
+    savedSigs.length = n; savedStamps.length = n;
+    metaChunks = n; saveMsg(savedLabel());
+  } catch (e) { saveMsg('No se pudo guardar (' + (e && e.message || 'error') + '). Los datos se ven, pero no van a quedar al recargar.', true); }
+}
+// Pedidos: bloques compactos con diccionario por bloque
+const PED_CHUNK = 2200;
+let pedChunks = 0; const pedSigs = [], pedStamps = [];
+function packPedChunk(rows) {
+  const d = [], ix = new Map(); const id = (s) => { s = s || ''; if (!ix.has(s)) { ix.set(s, d.length); d.push(s); } return ix.get(s); };
+  const f = rows.map((p) => [p.ped, p.n, p.vc, p.cart, okDate(p.fecha) ? Math.round(p.fecha.getTime() / 60000) : null, id(p.estado), id(p.sku), p.cant, Math.round(p.monto * 100) / 100, id(p.canal), id(p.medio), id(p.dep), id(p.prov), id(p.ciudad), p.cp ?? null]);
+  return { d, f };
+}
+function unpackPedChunk(c) {
+  const d = c.d;
+  return c.f.map((a) => ({ ped: a[0], n: a[1], vc: a[2], cart: a[3], fecha: a[4] == null ? null : new Date(a[4] * 60000), estado: d[a[5]], sku: d[a[6]], cant: a[7], monto: a[8], canal: d[a[9]], medio: d[a[10]], dep: d[a[11]], prov: a[12] != null ? d[a[12]] : '', ciudad: a[13] != null ? d[a[13]] : '', cp: a[14] ?? null }));
+}
+async function savePedidos() {
+  const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+  state.pedStamp = stamp; state.pedActualizado = new Date().toISOString();
+  if (!DB) return null;
+  try {
+    const n = Math.ceil(state.pedidos.length / PED_CHUNK);
+    const parts = Array.from({ length: n }, (_, i) => packPedChunk(state.pedidos.slice(i * PED_CHUNK, (i + 1) * PED_CHUNK)));
+    const sigs = parts.map((p) => JSON.stringify(p));
+    const changed = sigs.map((s, i) => s !== pedSigs[i] ? i : -1).filter((i) => i >= 0);
+    const stamps = Array.from({ length: n }, (_, i) => pedStamps[i] || stamp);
+    for (let k = 0; k < changed.length; k++) { const i = changed[k]; ventasMsg(`Guardando pedidos… ${Math.round(100 * k / changed.length)}%`); await DB.doc('pedidos/c' + i).set({ ...parts[i], stamp }); stamps[i] = stamp; pedSigs[i] = sigs[i]; pedStamps[i] = stamp; }
+    await DB.doc('config/skutit').set({ map: state.skuTit });
+    await DB.doc('estado/pedidos').set({ archivos: state.pedArchivos, chunks: n, total: state.pedidos.length, stamp, stamps, actualizado: state.pedActualizado });
+    for (let i = n; i < pedChunks; i++) await DB.doc('pedidos/c' + i).delete();
+    pedSigs.length = n; pedStamps.length = n; pedChunks = n;
+    return null;
+  } catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+async function loadPedidosDb(meta) {
+  const n = meta.chunks || 0;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc('pedidos/c' + i).get()));
+  const want = (i) => (meta.stamps && meta.stamps[i]) || meta.stamp;
+  if (snaps.some((s, i) => !s.exists || s.data().stamp !== want(i))) return false;
+  state.pedidos = snaps.flatMap((s) => unpackPedChunk(s.data()));
+  snaps.forEach((s, i) => { const { d, f } = s.data(); pedSigs[i] = JSON.stringify({ d, f }); pedStamps[i] = want(i); }); pedSigs.length = n; pedStamps.length = n;
+  state.pedArchivos = meta.archivos || []; state.pedStamp = meta.stamp; state.pedActualizado = meta.actualizado; pedChunks = n;
+  try { const t = await DB.doc('config/skutit').get(); if (t.exists) state.skuTit = { ...(t.data().map || {}) }; } catch (e) {}
+  bumpData();
+  return true;
+}
+let DATA_VER = 0; const bumpData = () => { DATA_VER++; };
+// Publicaciones de Mercado Libre por API: MLA, SKUs, título y % de financiación
+const CMAP_DEF = [[0, 1], [8.5, 3], [12.9, 6], [17.3, 9], [20.8, 12]];
+const PUB_CHUNK = 1000;
+let pubChunks = 0, CQ = { map: {}, skus: {}, api: 0, sinTabla: new Map(), porFila: new Map() };
+const cmapFilas = () => (state.cuotaMap && state.cuotaMap.length ? state.cuotaMap : CMAP_DEF);
+function cuotaPorPct(pct) {
+  let best = null, d = Infinity;
+  for (const [p, q] of cmapFilas()) { const x = Math.abs(p - pct); if (x < d) { d = x; best = [p, q]; } }
+  return best && d <= 0.5 + 1e-9 ? best : null;
+}
+function aplicarCuotas() {
+  const map = { ...state.cuotas }, skus = { ...state.cuotaSkus }; let api = 0; const sinTabla = new Map(), porFila = new Map();
+  for (const [mla, p] of Object.entries(state.pubs)) {
+    if (p.skus && p.skus.length) skus[mla] = p.skus.join('|');
+    if (p.fin == null) continue;
+    const f = cuotaPorPct(p.fin);
+    if (!f) { sinTabla.set(p.fin, (sinTabla.get(p.fin) || 0) + 1); continue; }
+    map[mla] = f[1]; api++; porFila.set(f[0], (porFila.get(f[0]) || 0) + 1);
+  }
+  CQ = { map, skus, api, sinTabla, porFila };
+}
+const packP = (mla, p) => [mla, p.fin ?? null, (p.skus || []).join('|'), p.tit || '', p.st || '', p.lt || ''];
+async function savePubs() {
+  if (!DB) return null;
+  try {
+    const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    const filas = Object.entries(state.pubs).map(([m, p]) => packP(m, p)); const n = Math.ceil(filas.length / PUB_CHUNK);
+    for (let i = 0; i < n; i++) await DB.doc('pubs/c' + i).set({ filas: filas.slice(i * PUB_CHUNK, (i + 1) * PUB_CHUNK), stamp });
+    await DB.doc('estado/pubs').set({ chunks: n, total: filas.length, stamp, sync: state.pubSync || null });
+    for (let i = n; i < pubChunks; i++) await DB.doc('pubs/c' + i).delete();
+    pubChunks = n; state.pubStamp = stamp; return null;
+  } catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+async function loadPubsDb(meta) {
+  const n = meta.chunks || 0;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc('pubs/c' + i).get()));
+  if (snaps.some((x) => !x.exists || x.data().stamp !== meta.stamp)) return false;
+  const pubs = {};
+  snaps.forEach((x) => x.data().filas.forEach(([mla, fin, skus, tit, st, lt]) => { pubs[mla] = { fin, skus: skus ? skus.split('|') : [], tit, st, lt }; }));
+  state.pubs = pubs; state.pubSync = meta.sync || null; state.pubStamp = meta.stamp; pubChunks = n;
+  return true;
+}
+async function saveCuotaMap() {
+  if (!DB) { LS.set('rk.cmap', state.cuotaMap); return null; }
+  try { await DB.doc('config/cuotamap').set({ filas: state.cuotaMap, actualizado: new Date().toISOString() }); return null; }
+  catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+
+// VTEX (Tienda Randers): pedidos traídos por API, en su propia colección
+const VT_CHUNK = 700;
+let vtChunks = 0; const vtSigs = [], vtStamps = [];
+const packV = (l) => [l.venta, l.n, okDate(l.fecha) ? l.fecha.toISOString() : null, l.estado, l.sku, l.titulo, l.unidades, Math.round(l.ingresos * 100) / 100, l.envio || '', l.prov || '', l.ciudad || '', l.cp ?? null, l.ext || ''];
+const unpackV = (a) => ({ venta: a[0], n: a[1], fecha: a[2] && okDate(new Date(a[2])) ? new Date(a[2]) : null, estado: a[3], sku: a[4], titulo: a[5], unidades: a[6], ingresos: a[7], envio: a[8], prov: a[9] || '', ciudad: a[10] || '', cp: a[11] ?? null, ext: a[12] || '' });
+async function saveVtex() {
+  const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+  state.vtStamp = stamp;
+  if (!DB) return null;
+  try {
+    const packed = state.vtex.map(packV); const n = Math.ceil(packed.length / VT_CHUNK);
+    const parts = Array.from({ length: n }, (_, i) => packed.slice(i * VT_CHUNK, (i + 1) * VT_CHUNK));
+    const sigs = parts.map((x) => JSON.stringify(x));
+    const stamps = Array.from({ length: n }, (_, i) => vtStamps[i] || stamp);
+    for (let i = 0; i < n; i++) if (sigs[i] !== vtSigs[i]) { await DB.doc('vtex/c' + i).set({ filas: parts[i], stamp }); stamps[i] = stamp; vtSigs[i] = sigs[i]; vtStamps[i] = stamp; }
+    await DB.doc('estado/vtex').set({ chunks: n, total: packed.length, stamp, stamps, sync: state.vtSync || null, actualizado: new Date().toISOString() });
+    for (let i = n; i < vtChunks; i++) await DB.doc('vtex/c' + i).delete();
+    vtSigs.length = n; vtStamps.length = n; vtChunks = n;
+    return null;
+  } catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+async function loadVtexDb(meta) {
+  const n = meta.chunks || 0;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc('vtex/c' + i).get()));
+  const want = (i) => (meta.stamps && meta.stamps[i]) || meta.stamp;
+  if (snaps.some((x, i) => !x.exists || x.data().stamp !== want(i))) return false;
+  state.vtex = snaps.flatMap((x) => x.data().filas.map(unpackV));
+  snaps.forEach((x, i) => { vtSigs[i] = JSON.stringify(x.data().filas); vtStamps[i] = want(i); }); vtSigs.length = n; vtStamps.length = n;
+  state.vtSync = meta.sync || null; state.vtStamp = meta.stamp; vtChunks = n;
+  bumpData();
+  return true;
+}
+const CUOTA_CHUNK = 3500;
+let cuotaChunks = 0;
+// devuelve null si guardó bien, o el motivo del error
+async function saveCuotas() {
+  if (!DB) { LS.set('rk.cuotas', { map: state.cuotas, skus: state.cuotaSkus, archivo: state.cuotasArchivo }); return DB === null ? null : null; }
+  try {
+    const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    const ids = Object.keys(state.cuotas).concat(Object.keys(state.cuotaSkus).filter((id) => !(id in state.cuotas)));
+    const filas = ids.map((id) => [id, state.cuotas[id] ?? null, state.cuotaSkus[id] || '']);
+    const n = Math.ceil(filas.length / CUOTA_CHUNK);
+    for (let i = 0; i < n; i++) await DB.doc('cuotas/c' + i).set({ filas: filas.slice(i * CUOTA_CHUNK, (i + 1) * CUOTA_CHUNK), stamp });
+    await DB.doc('config/cuotas').set({ archivo: state.cuotasArchivo, actualizado: new Date().toISOString(), chunks: n, total: filas.length, stamp });
+    for (let i = n; i < cuotaChunks; i++) await DB.doc('cuotas/c' + i).delete();
+    cuotaChunks = n; state.cuotaStamp = stamp;
+    return null;
+  } catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+async function loadCuotasDb(d) {
+  if (d.map) { state.cuotas = { ...d.map }; state.cuotaSkus = d.skus ? { ...d.skus } : (d.archivo && /MLA_SKU_CUOTA/.test(d.archivo) ? (SEED.cuotaSkus || {}) : {}); state.cuotasArchivo = d.archivo || 'archivo de cuotas'; return true; }
+  const n = d.chunks || 0; if (!n) return false;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc('cuotas/c' + i).get()));
+  if (snaps.some((s) => !s.exists || s.data().stamp !== d.stamp)) return false;
+  const map = {}, sk = {};
+  snaps.forEach((s) => s.data().filas.forEach(([id, q, skus]) => { if (q != null) map[id] = q; if (skus) sk[id] = skus; }));
+  state.cuotas = map; state.cuotaSkus = sk; state.cuotasArchivo = d.archivo || 'archivo de cuotas'; state.cuotaStamp = d.stamp; cuotaChunks = n;
+  return true;
+}
+async function clearSaved() {
+  LS.del('rk.lineas'); LS.del('rk.cuotas');
+  if (!DB) return;
+  try {
+    await DB.doc('estado/meta').delete();
+    for (let i = 0; i < metaChunks; i++) await DB.doc(LCOL + '/c' + i).delete();
+    await DB.doc('config/cuotas').delete(); for (let i = 0; i < cuotaChunks; i++) await DB.doc('cuotas/c' + i).delete(); cuotaChunks = 0; metaChunks = 0;
+    await DB.doc('estado/pedidos').delete(); for (let i = 0; i < pedChunks; i++) await DB.doc('pedidos/c' + i).delete(); await DB.doc('config/skutit').delete(); pedChunks = 0;
+    await DB.doc('estado/vtex').delete(); for (let i = 0; i < vtChunks; i++) await DB.doc('vtex/c' + i).delete(); vtChunks = 0;
+    await DB.doc('estado/pubs').delete(); for (let i = 0; i < pubChunks; i++) await DB.doc('pubs/c' + i).delete(); pubChunks = 0;
+  } catch (e) { saveMsg('No se pudieron borrar los datos guardados.', true); }
+}
+// colección donde están guardadas las ventas de Mercado Libre (la dice el resumen guardado)
+let LCOL = 'lineas';
+async function loadFromDb(meta) {
+  LCOL = meta.coll || 'lineas';
+  const n = meta.chunks || 0; const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc(LCOL + '/c' + i).get()));
+  const want = (i) => (meta.stamps && meta.stamps[i]) || meta.stamp;
+  if (snaps.some((s, i) => !s.exists || s.data().stamp !== want(i))) return false; // guardado a mitad de camino: esperar al próximo aviso
+  state.lineas = snaps.flatMap((s) => s.data().filas.map(unpackL));
+  snaps.forEach((s, i) => { savedSigs[i] = JSON.stringify(s.data().filas); savedStamps[i] = want(i); }); savedSigs.length = n; savedStamps.length = n;
+  bumpData(); state.archivos = meta.archivos || []; state.ejemplo = false; state.stamp = meta.stamp; state.actualizado = meta.actualizado; state.sync = meta.sync || null; metaChunks = n;
+  return true;
+}
+function loadLocal() {
+  const v = LS.get('rk.lineas'); const c = LS.get('rk.cuotas');
+  if (c && c.map) { state.cuotas = c.map; state.cuotaSkus = c.skus || state.cuotaSkus; state.cuotasArchivo = c.archivo; }
+  if (v && v.lineas && v.lineas.length) { bumpData(); state.lineas = v.lineas.map(unpackL); state.archivos = v.archivos || []; state.ejemplo = false; state.actualizado = v.actualizado; }
+}
+async function boot() {
+  saveMsg('Buscando los últimos datos guardados…');
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { DB = null; loadLocal(); await loadStockEventos(); bumpData(); render(); saveMsg(state.ejemplo ? savedLabel() : 'Datos guardados en este navegador.'); return; }
+  DB = db;
+  try {
+    const c = await DB.doc('config/cuotas').get();
+    if (c.exists) await loadCuotasDb(c.data());
+    const m = await DB.doc('estado/meta').get();
+    if (m.exists) await loadFromDb(m.data());
+    const pm = await DB.doc('estado/pedidos').get();
+    if (pm.exists) await loadPedidosDb(pm.data());
+    const vm = await DB.doc('estado/vtex').get();
+    if (vm.exists) await loadVtexDb(vm.data());
+    const pm2 = await DB.doc('estado/pubs').get();
+    if (pm2.exists) await loadPubsDb(pm2.data());
+    const cm = await DB.doc('config/cuotamap').get();
+    if (cm.exists && Array.isArray(cm.data().filas)) state.cuotaMap = cm.data().filas.map((f) => [Number(f[0]), Number(f[1])]);
+    await loadStockEventos();
+    bumpData(); render(); saveMsg(savedLabel());
+  } catch (e) { saveMsg('No pude leer los datos guardados (' + (e && e.message || 'error') + ').', true); }
+  // si otra persona (u otra pestaña) carga un reporte, se actualiza solo
+  DB.doc('estado/meta').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const meta = snap.data();
+    if (meta.stamp === state.stamp) return;
+    try { if (await loadFromDb(meta)) { bumpData(); render(); saveMsg(savedLabel()); } } catch (e) {}
+  }, () => {});
+  DB.doc('estado/pedidos').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const meta = snap.data(); if (meta.stamp === state.pedStamp) return;
+    try { if (await loadPedidosDb(meta)) render(); } catch (e) {}
+  }, () => {});
+  DB.doc('estado/pubs').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const meta = snap.data(); if (meta.stamp === state.pubStamp) return;
+    try { if (await loadPubsDb(meta)) render(); } catch (e) {}
+  }, () => {});
+  DB.doc('config/cuotamap').onSnapshot((snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const f = snap.data().filas; if (!Array.isArray(f)) return;
+    state.cuotaMap = f.map((x) => [Number(x[0]), Number(x[1])]); render(); drawCmap();
+  }, () => {});
+  DB.doc('estado/vtex').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const meta = snap.data(); if (meta.stamp === state.vtStamp) return;
+    try { if (await loadVtexDb(meta)) render(); } catch (e) {}
+  }, () => {});
+  DB.doc('config/cuotas').onSnapshot((snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const d = snap.data();
+    if ((d.stamp && d.stamp !== state.cuotaStamp) || (d.map && d.archivo !== state.cuotasArchivo)) loadCuotasDb(d).then((ok) => { if (ok) render(); }).catch(() => {});
+  }, () => {});
+}
+
+// ---------- lectura de archivos ----------
+function readBook(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try { res(XLSX.read(r.result, { type: 'array', cellDates: true })); } catch (e) { rej(e); } }; r.onerror = () => rej(r.error); r.readAsArrayBuffer(file); });
+}
+function findTable(wb, must) {
+  for (const name of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null });
+    for (let i = 0; i < Math.min(rows.length, 40); i++) {
+      const h = (rows[i] || []).map((c) => c == null ? '' : String(c).trim());
+      if (must.every((m) => h.some((x) => x.toLowerCase().startsWith(m.toLowerCase())))) return { header: h, rows: rows.slice(i + 1) };
+    }
+  }
+  return null;
+}
+const colIdx = (h, name) => h.findIndex((x) => x.toLowerCase().startsWith(name.toLowerCase()));
+
+function parseVentas(wb) {
+  const t = findTable(wb, ['# de venta', 'SKU', '# de publicación']);
+  if (!t) throw new Error('No encontré las columnas "# de venta", "SKU" y "# de publicación". ¿Es el reporte de Ventas de Mercado Libre?');
+  const h = t.header;
+  const c = { venta: colIdx(h, '# de venta'), fecha: colIdx(h, 'Fecha de venta'), estado: colIdx(h, 'Estado'), uni: colIdx(h, 'Unidades'), ing: colIdx(h, 'Ingresos por productos'), sku: colIdx(h, 'SKU'), mla: colIdx(h, '# de publicación'), tit: colIdx(h, 'Título de la publicación'), pu: colIdx(h, 'Precio unitario de venta'), forma: colIdx(h, 'Forma de entrega'), paq: colIdx(h, 'Paquete de varios'), trans: colIdx(h, 'Transportista') };
+  c.ciudad = h.findIndex((x) => x === 'Ciudad'); c.prov = c.ciudad >= 0 ? h.findIndex((x, i) => i > c.ciudad && x === 'Estado') : -1; c.cp = colIdx(h, 'Código postal');
+  const txt = (i, r) => i >= 0 && r[i] != null ? String(r[i]).trim() : '';
+  const out = [];
+  let lastFecha = null, pkLeft = 0, pkForma = '', pkTrans = '', pkGeo = null;
+  for (const r of t.rows) {
+    if (!r) continue;
+    const f = c.fecha >= 0 ? parseFecha(r[c.fecha]) : null;
+    if (f) lastFecha = f;
+    let fe = txt(c.forma, r), tr = txt(c.trans, r).replace(/\s+/g, ' ');
+    const pk = txt(c.estado, r).match(/^Paquete de (\d+) productos/i);
+    let geo = { prov: txt(c.prov, r), ciudad: txt(c.ciudad, r), cp: cpNum(txt(c.cp, r)) };
+    if (pk) { pkLeft = +pk[1]; pkForma = fe; pkTrans = tr; pkGeo = geo; continue; }
+    const child = pkLeft > 0; if (child) pkLeft--;
+    if (child && !geo.prov && pkGeo) geo = pkGeo;
+    const mla = r[c.mla] == null ? '' : String(r[c.mla]).trim();
+    const sku = r[c.sku] == null ? '' : String(r[c.sku]).trim();
+    if (!/^MLA\d+/i.test(mla) || !sku) continue;
+    const u = toNum(r[c.uni]) || 1;
+    let ing = c.ing >= 0 ? toNum(r[c.ing]) : null;
+    if (ing == null && c.pu >= 0) ing = (toNum(r[c.pu]) || 0) * u;
+    if (child && !fe && !tr) { fe = pkForma; tr = pkTrans; }
+    const envio = normEnvio(fe || (tr ? 'Transportista ' + tr : 'Sin forma de entrega'));
+    out.push({ envio, prov: geo.prov, ciudad: geo.ciudad, cp: geo.cp, venta: String(r[c.venta] ?? ''), fecha: f || lastFecha, estado: c.estado >= 0 ? String(r[c.estado] ?? '') : '', sku, mla: mla.toUpperCase(), titulo: c.tit >= 0 ? String(r[c.tit] ?? '') : '', unidades: u, ingresos: ing || 0 });
+  }
+  if (!out.length) throw new Error('El archivo no tiene filas con SKU y MLA.');
+  return out;
+}
+// Excel "Pedidos" (todos los canales). Se guardan solo las columnas que usa el tablero: nada de datos de clientes.
+const CANC_PAGO = new Set(['Refunded', 'Rejected', 'Cancelled', 'ChargedBack', 'Pending']);
+// no se cargan los pedidos cancelados ni los de pago no aprobado (pendiente, reembolsado, rechazado, contracargo)
+const pedidoValido = (p) => p.estado !== 'Cancelada';
+// devolución: el producto salió y volvió (o se reembolsó después de despachado). Se guarda aparte de las ventas.
+const DEV_ENT = new Set(['Returned', 'InReturn', 'ToBeReturned']);
+// nombres de canal: los de Pedidos, con estos renombres
+const CANAL_RENOMBRE = [[/^mercado ?libre/i, 'Mercado Libre'], [/vtex/i, 'Tienda Randers'], [/tienda ?nube/i, 'Tienda Bebesit']];
+function canalLabel(s) {
+  s = String(s || '').trim();
+  for (const [re, nombre] of CANAL_RENOMBRE) if (re.test(s)) return nombre;
+  return s.replace(/\s+\d+\s*-\s*Cuenta\s*\d+$/i, '') || 'Sin canal';
+}
+const idStr = (v) => { if (v == null || v === '') return ''; const s = typeof v === 'number' ? v.toLocaleString('fullwide', { useGrouping: false }) : String(v).trim(); return s.replace(/\.0$/, ''); };
+function parseFechaPed(v) {
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? new Date(d.y, d.m - 1, d.d, d.H, d.M, Math.floor(d.S)) : null; }
+  const m = String(v || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  const m2 = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (m2) return new Date(+m2[3], +m2[2] - 1, +m2[1], +(m2[4] || 0), +(m2[5] || 0));
+  return null;
+}
+function isPedidos(wb) { return !!findTable(wb, ['Nro Pedido', 'SKU', 'Canal']); }
+function parsePedidos(wb) {
+  const t = findTable(wb, ['Nro Pedido', 'SKU', 'Canal']);
+  if (!t) throw new Error('No encontré las columnas "Nro Pedido", "SKU" y "Canal".');
+  const h = t.header;
+  const ex = (n) => h.findIndex((x) => x.toLowerCase() === n.toLowerCase());
+  const c = { fecha: ex('Fecha'), ped: colIdx(h, 'Nro Pedido'), vc: colIdx(h, 'Id Venta del Canal'), cart: colIdx(h, 'Nº de carrito'), ep: colIdx(h, 'Estado del Pedido'), pago: colIdx(h, 'Estado de Pago'), art: colIdx(h, 'Artículo'), sku: ex('SKU'), cant: colIdx(h, 'Cantidad'), monto: colIdx(h, 'Monto'), canal: colIdx(h, 'Canal'), dep: colIdx(h, 'Depósito'), medio: colIdx(h, 'Medio de envío'), ent: colIdx(h, 'Estado de Entrega'), prov: ex('Provincia'), loc: ex('Localidad'), cp: ex('Código Postal') };
+  const exAfter = (n, j) => h.findIndex((x, i) => i > j && x.toLowerCase() === n.toLowerCase());
+  const fac = colIdx(h, 'Dirección de facturación');
+  c.prov2 = fac >= 0 ? exAfter('Provincia', fac) : -1; c.loc2 = fac >= 0 ? exAfter('Localidad', fac) : -1; c.cp2 = fac >= 0 ? exAfter('Código Postal', fac) : -1;
+  if (c.fecha < 0) c.fecha = colIdx(h, 'Fecha');
+  const txt = (i, r) => i >= 0 && r[i] != null ? String(r[i]).trim() : '';
+  const out = [], occ = new Map(), tit = {}; let skippedML = 0;
+  // ubicación de entrega; si falta, la de facturación
+  const geoPed = (r) => { const a = { prov: txt(c.prov, r), ciudad: txt(c.loc, r), cp: cpNum(txt(c.cp, r)) }; if (a.prov || a.cp != null) return a; const b = { prov: txt(c.prov2, r), ciudad: txt(c.loc2, r), cp: cpNum(txt(c.cp2, r)) }; return (b.prov || b.cp != null) ? b : a; };
+  for (const r of t.rows) {
+    if (!r) continue;
+    const sku = txt(c.sku, r); const ped = idStr(r[c.ped]);
+    if (!sku || !ped) continue;
+    const k = ped + '|' + sku; const n = (occ.get(k) || 0) + 1; occ.set(k, n);
+    const canal = canalLabel(r[c.canal]);
+    if (canal === 'Mercado Libre') { skippedML++; continue; }
+    const ent = txt(c.ent, r), pago = txt(c.pago, r);
+    const estado = (DEV_ENT.has(ent) || (pago === 'Refunded' && (ent === 'Done' || ent === 'InTransit'))) ? 'Devolución' : (txt(c.ep, r) === 'Cancelado' || CANC_PAGO.has(pago)) ? 'Cancelada' : (txt(c.ep, r) || 'Sin estado');
+    const ml = canal === 'Mercado Libre';
+    out.push({ ped, n, vc: ml ? idStr(r[c.vc]) : '', cart: ml ? idStr(r[c.cart]) : '', fecha: parseFechaPed(r[c.fecha]), estado, sku, cant: toNum(r[c.cant]) || 1, monto: toNum(r[c.monto]) || 0, canal, medio: txt(c.medio, r), dep: txt(c.dep, r), ...geoPed(r) });
+    const a = txt(c.art, r); if (a && !tit[sku]) tit[sku] = a;
+  }
+  if (!out.length && !skippedML) throw new Error('El archivo de Pedidos no tiene filas con número de pedido y SKU.');
+  return { rows: out, tit, skippedML };
+}
+
+function parseCuotas(wb) {
+  const t = findTable(wb, ['ITEM_ID']);
+  if (!t) throw new Error('No encontré la columna ITEM_ID en el archivo de cuotas.');
+  const h = t.header; const ci = colIdx(h, 'ITEM_ID');
+  let cq = colIdx(h, 'COST_OF_FINANCING'); if (cq < 0) cq = h.findIndex((x) => /cuota/i.test(x));
+  if (cq < 0) throw new Error('No encontré la columna de cuota (COST_OF_FINANCING_MARKETPLACE).');
+  const cs = colIdx(h, 'SKU');
+  const m = {}, sk = {};
+  t.rows.forEach((r) => {
+    if (!r || r[ci] == null) return; const id = String(r[ci]).trim().toUpperCase(); if (!/^MLA\d+/.test(id)) return;
+    const q = normCuota(r[cq]); if (q != null && !(id in m)) m[id] = q;
+    const s = cs >= 0 && r[cs] != null ? String(r[cs]).trim() : '';
+    if (s) { const cur = sk[id] ? sk[id].split('|') : []; if (!cur.includes(s)) { cur.push(s); sk[id] = cur.join('|'); } }
+  });
+  if (!Object.keys(m).length) throw new Error('El archivo no tiene filas con ITEM_ID (MLA…) y cuota. Revisá que sea el archivo de cuotas.');
+  return { map: m, skus: sk };
+}
+
+function showAlert(msg) { const a = document.getElementById('alert'); a.textContent = msg || ''; a.hidden = !msg; }
+function ventasMsg(txt, bad) { const s = document.getElementById('ventas-msg'); if (!s) return; s.textContent = txt || ''; s.hidden = !txt; s.classList.toggle('bad', !!bad); }
+async function onPedidos(wb, name) {
+  ventasMsg(`Procesando ${name}…`);
+  const { rows, tit, skippedML } = parsePedidos(wb);
+  const ahora = Date.now();
+  const idx = new Map(state.pedidos.map((p, i) => [p.ped + '|' + p.sku + '|' + p.n, i]));
+  let add = 0, upd = 0, nCanc = 0, quitados = 0, geoUpd = 0;
+  const borrar = new Set();
+  rows.forEach((p) => {
+    const k = p.ped + '|' + p.sku + '|' + p.n;
+    if (!pedidoValido(p, ahora)) {
+      nCanc++;
+      if (idx.has(k)) { borrar.add(idx.get(k)); quitados++; }
+      return;
+    }
+    if (idx.has(k)) { const i = idx.get(k); const o = state.pedidos[i]; if (o.estado !== p.estado || o.cant !== p.cant || Math.abs(o.monto - p.monto) > 0.01 || o.medio !== p.medio || (!o.prov && p.prov)) { state.pedidos[i] = p.prov ? p : { ...p, prov: o.prov, ciudad: o.ciudad, cp: o.cp }; upd++; if (!o.prov && p.prov) geoUpd++; } }
+    else { idx.set(k, state.pedidos.length); state.pedidos.push(p); add++; }
+  });
+  if (borrar.size) state.pedidos = state.pedidos.filter((_, i) => !borrar.has(i));
+  state.skuTit = { ...state.skuTit, ...tit };
+  if (!state.pedArchivos.includes(name)) state.pedArchivos = state.pedArchivos.concat(name);
+  bumpData(); render();
+  ventasMsg(`${name}: ${fInt(add)} líneas nuevas, ${fInt(upd)} actualizadas. Guardando…`);
+  const err = await savePedidos();
+  const lin = (n) => `${fInt(n)} línea${n === 1 ? '' : 's'}`;
+  const partes = [];
+  if (nCanc) partes.push(`${lin(nCanc)} cancelada${nCanc === 1 ? '' : 's'} o con pago no aprobado${quitados ? ` (${fInt(quitados)} que ya estaba${quitados === 1 ? '' : 'n'} se quitaron)` : ''}`);
+  if (skippedML) partes.push(`${lin(skippedML)} de Mercado Libre (salen de sus reportes)`);
+  const fuera = partes.length ? `No se cargaron ${partes.join(' ni ')}.` : '';
+  ventasMsg(err ? `${name}: se ve en pantalla pero no se pudo guardar (${err}).` : `Listo, ${name}: ${fInt(add)} líneas nuevas, ${fInt(upd)} actualizadas${geoUpd ? ` (${fInt(geoUpd)} completadas con su ubicación)` : ''}.${fuera ? ' ' + fuera : ''} Guardado.`, !!err);
+}
+async function onVentas(files) {
+  if (!files || !files.length) return;
+  try {
+    let nuevas = [];
+    const mlFiles = [];
+    for (const f of files) {
+      ventasMsg(`Leyendo ${f.name}…${f.size > 5e6 ? ' (es grande: puede tardar un minuto)' : ''}`);
+      await new Promise((r) => setTimeout(r, 30));
+      const wb = await readBook(f);
+      if (isPedidos(wb)) { await onPedidos(wb, f.name); continue; }
+      nuevas = nuevas.concat(parseVentas(wb)); mlFiles.push(f);
+    }
+    if (!mlFiles.length) return;
+    files = mlFiles;
+    const base = state.ejemplo ? [] : state.lineas.slice();
+    const pos = new Map(base.map((l, i) => [l.venta + '|' + l.sku + '|' + l.mla, i]));
+    let geoUpd = 0;
+    const add = nuevas.filter((l) => {
+      const k = l.venta + '|' + l.sku + '|' + l.mla;
+      if (pos.has(k)) { const i = pos.get(k); const o = base[i]; if (i >= 0 && !o.prov && l.prov) { base[i] = { ...o, prov: l.prov, ciudad: l.ciudad, cp: l.cp }; geoUpd++; } return false; }
+      pos.set(k, -1); return true;
+    });
+    state.lineas = base.concat(add);
+    state.archivos = (state.ejemplo ? [] : state.archivos).concat([...files].map((f) => f.name));
+    state.ejemplo = false; state.desde = ''; state.hasta = '';
+    showAlert(''); bumpData();
+    render();
+    const geoTxt = geoUpd ? `, ${fInt(geoUpd)} completadas con su ubicación` : '';
+    ventasMsg(`Reporte de Mercado Libre: ${fInt(add.length)} líneas nuevas${geoTxt}. Guardando…`);
+    await saveVentas();
+    ventasMsg(`Listo: ${fInt(add.length)} líneas nuevas del reporte de Mercado Libre${geoTxt}.`);
+  } catch (e) { showAlert('No se pudo leer el archivo: ' + e.message); ventasMsg('No se pudo leer el archivo: ' + e.message, true); }
+}
+function cuotaMsg(txt, bad) { const s = document.getElementById('cuota-msg'); s.textContent = txt || ''; s.hidden = !txt; s.classList.toggle('bad', !!bad); }
+async function onCuotas(file) {
+  if (!file) return;
+  cuotaMsg('Leyendo ' + file.name + '…');
+  let parsed;
+  try { parsed = parseCuotas(await readBook(file)); }
+  catch (e) { cuotaMsg('No se pudo leer el archivo: ' + e.message, true); showAlert('No se pudo leer el archivo de cuotas: ' + e.message); return; }
+  const old = state.cuotas; const ids = Object.keys(parsed.map);
+  const cambiaron = ids.filter((id) => id in old && old[id] !== parsed.map[id]).length;
+  const nuevos = ids.filter((id) => !(id in old)).length;
+  state.cuotas = parsed.map; state.cuotaSkus = parsed.skus; state.cuotasArchivo = file.name;
+  showAlert(''); render();
+  const resumen = `${fInt(ids.length)} MLAs (${fInt(cambiaron)} cambiaron de cuota, ${fInt(nuevos)} nuevos)`;
+  cuotaMsg(`Leído: ${resumen}. Guardando…`);
+  const err = await saveCuotas();
+  cuotaMsg(err ? `Se aplicó en pantalla (${resumen}), pero no se pudo guardar: ${err}. Al recargar vuelve el archivo anterior.` : `Listo: ${resumen}. Guardado.`, !!err);
+}
+
+function wireDrop(id, inputId, fn) {
+  const z = document.getElementById(id), inp = document.getElementById(inputId);
+  inp.addEventListener('change', () => { const fl = [...inp.files]; inp.value = ''; fn(inp.multiple ? fl : fl[0]); });
+  ['dragenter', 'dragover'].forEach((ev) => z.addEventListener(ev, (e) => { e.preventDefault(); z.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => z.addEventListener(ev, (e) => { e.preventDefault(); z.classList.remove('over'); }));
+  z.addEventListener('drop', (e) => { const fl = [...e.dataTransfer.files]; fn(inp.multiple ? fl : fl[0]); });
+}
+wireDrop('drop-ventas', 'f-ventas', onVentas);
+wireDrop('drop-cuotas', 'f-cuotas', onCuotas);
+let resetArmed = null;
+document.getElementById('b-reset').addEventListener('click', async (ev) => {
+  const b = ev.currentTarget;
+  if (!resetArmed) { b.textContent = '¿Seguro? Se borran las ventas y cuotas guardadas (el stock y los eventos quedan). Clic de nuevo para confirmar'; resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Borrar datos guardados'; }, 5000); return; }
+  clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Borrar datos guardados';
+  await clearSaved();
+  state.stamp = null; state.actualizado = null; state.sync = null; savedSigs.length = 0; savedStamps.length = 0;
+  state.cuotas = {}; state.cuotaSkus = {}; state.cuotaStamp = null; state.cuotasArchivo = '';
+  state.lineas = []; state.archivos = []; state.ejemplo = true; state.desde = ''; state.hasta = '';
+  state.pedidos = []; state.pedArchivos = []; state.skuTit = {}; pedSigs.length = 0; pedStamps.length = 0; state.vtex = []; state.vtSync = null; vtSigs.length = 0; vtStamps.length = 0; state.pubs = {}; state.pubSync = null; bumpData();
+  showAlert(''); render(); saveMsg(savedLabel());
+});
+document.getElementById('d-desde').addEventListener('change', (e) => { state.desde = e.target.value; render(); });
+document.getElementById('d-hasta').addEventListener('change', (e) => { state.hasta = e.target.value; render(); });
+document.getElementById('x-canc').addEventListener('change', (e) => { state.exclCanc = e.target.checked; render(); });
+
+// ---------- cálculo ----------
+// Une Pedidos (todos los canales) con el reporte de Mercado Libre (MLA, envío). Si no hay Pedidos, usa solo Mercado Libre.
+function envioPedido(p) {
+  if (p.dep === 'MercadoEnvios Full') return 'Mercado Envíos Full';
+  if (p.medio === 'Flex') return 'Mercado Envíos Flex';
+  if (p.medio === 'MercadoEnvios') return 'Mercado Envíos (sin detalle)';
+  return p.medio || 'Sin dato de envío';
+}
+let UNI = { ver: -1, lines: [], info: null, devs: [] };
+// Mercado Libre sale solo de sus reportes "Ventas AR"; Pedidos aporta los demás canales.
+const ML_CANC = /cancelad|cancelaste|paquete cancelado|no despaches/i;
+const ML_DEV = /devoluci|devuelto|devolvieron|reembolso al comprador|reembolsamos|no entregad/i;
+const estadoML = (e) => ML_CANC.test(e || '') ? 'Cancelada' : ML_DEV.test(e || '') ? 'Devolución' : 'Venta';
+function unify() {
+  if (UNI.ver === DATA_VER) return UNI.lines;
+  const ml = state.ejemplo && state.pedidos.length ? [] : state.lineas;
+  const lines = [], devs = [];
+  const info = { ml: 0, mlDev: 0, mlCanc: 0, ped: 0, pmin: null, pmax: null };
+  for (const l of ml) {
+    const k = estadoML(l.estado);
+    if (k === 'Cancelada') { info.mlCanc++; continue; }
+    const x = { ...l, envio: normEnvio(l.envio), canal: 'Mercado Libre' };
+    if (k === 'Devolución') { devs.push(x); info.mlDev++; } else { lines.push(x); info.ml++; }
+  }
+  // Tienda Randers: en el período que cubre la API, sale solo de VTEX (no del Excel de Pedidos)
+  const vs = state.vtSync, vtIni = vs && vs.desde0 ? new Date(vs.desde0 + 'T00:00:00') : null, vtFin = vs && vs.hasta ? new Date(vs.hasta + 'T23:59:59.999') : null;
+  info.vt = 0; info.vtSkip = 0;
+  for (const v of state.vtex) {
+    if (v.ext || v.estado === 'Cancelada' || v.estado === 'Pago pendiente') continue;
+    const x = { venta: 'V' + v.venta, fecha: v.fecha, estado: v.estado, sku: v.sku, mla: null, titulo: state.skuTit[v.sku] || v.titulo || '', unidades: v.unidades, ingresos: v.ingresos, envio: normEnvio(v.envio || null), canal: 'Tienda Randers', prov: v.prov, ciudad: v.ciudad, cp: v.cp };
+    if (v.estado === 'Devolución') devs.push(x); else { lines.push(x); info.vt++; }
+  }
+  for (const p of state.pedidos) {
+    if (p.canal === 'Mercado Libre' || !pedidoValido(p)) continue;
+    if (vtIni && p.fecha && p.fecha >= vtIni && p.fecha <= vtFin && canalLabel(p.canal) === 'Tienda Randers') { info.vtSkip++; continue; }
+    if (p.fecha && (!info.pmin || p.fecha < info.pmin)) info.pmin = p.fecha;
+    if (p.fecha && (!info.pmax || p.fecha > info.pmax)) info.pmax = p.fecha;
+    info.ped++;
+    (p.estado === 'Devolución' ? devs : lines).push({ venta: 'P' + p.ped, fecha: p.fecha, estado: p.estado, sku: p.sku, mla: null, titulo: state.skuTit[p.sku] || '', unidades: p.cant, ingresos: p.monto, envio: normEnvio(envioPedido(p)), canal: canalLabel(p.canal), prov: p.prov || '', ciudad: p.ciudad || '', cp: p.cp ?? null });
+  }
+  UNI = { ver: DATA_VER, lines, info, devs };
+  return lines;
+}
+const pubKey = (l) => l.mla || ('#' + l.canal);
+const pubLabel = (r) => r.mla || (r.canal === 'Mercado Libre' ? 'Mercado Libre (sin MLA)' : r.canal);
+const canalKey = (l) => l.canal || 'Mercado Libre';
+function compute() {
+  const Lbase = unify().filter((l) => {
+    if (l.fecha && state.desde && iso(l.fecha) < state.desde) return false;
+    if (l.fecha && state.hasta && iso(l.fecha) > state.hasta) return false;
+    return true;
+  });
+  const porCanal = aggCanal(Lbase);
+  const devF = UNI.devs.filter((l) => !(l.fecha && state.desde && iso(l.fecha) < state.desde) && !(l.fecha && state.hasta && iso(l.fecha) > state.hasta) && (!state.canalSel || state.canalSel.has(canalKey(l))) && (!state.envioSel || state.envioSel.has(envKey(l))));
+  const Lall = state.canalSel ? Lbase.filter((l) => state.canalSel.has(canalKey(l))) : Lbase;
+  const L = state.envioSel ? Lall.filter((l) => state.envioSel.has(envKey(l))) : Lall;
+  const { rows, skus } = buildRank(L);
+  annotateDev(rows, skus, devF);
+  annotateCanal(rows, L);
+  const totalIng = d3.sum(rows, (r) => r.ingresos);
+  const qm = new Map();
+  const mlRows = rows.filter((r) => r.mla);
+  const mlIng = d3.sum(mlRows, (r) => r.ingresos);
+  mlRows.forEach((r) => { const k = r.cuota ?? 'sd'; const s = qm.get(k) || { cuota: r.cuota, mlas: new Set(), unidades: 0, ingresos: 0 }; s.mlas.add(r.mla); s.unidades += r.unidades; s.ingresos += r.ingresos; qm.set(k, s); });
+  const porCuota = [...qm.values()].map((s) => ({ ...s, mlas: s.mlas.size, share: mlIng ? s.ingresos / mlIng : 0 })).sort((a, b) => (a.cuota ?? 999) - (b.cuota ?? 999));
+  const canalVista = aggCanal(L);
+  const allIng = d3.sum(Lall, (l) => l.ingresos);
+  const porEnvio = aggEnvio(Lall, allIng);
+  const fechas = L.map((l) => l.fecha).filter(Boolean);
+  return { L: Lall, Lsku: L, allIng, allVentas: new Set(Lall.map((l) => l.venta)).size, allUnid: d3.sum(Lall, (l) => l.unidades), rows, skus, porCuota, porEnvio, porCanal, canalVista, mlIng, totalIng, unidades: d3.sum(rows, (r) => r.unidades), ventas: new Set(L.map((l) => l.venta)).size, min: d3.min(fechas), max: d3.max(fechas), devF, devU: d3.sum(devF, (l) => l.unidades), devI: d3.sum(devF, (l) => l.ingresos), sinCuota: rows.filter((r) => r.mla && r.cuota == null), sinMla: d3.sum(L, (l) => (l.canal === 'Mercado Libre' && !l.mla) ? l.ingresos : 0) };
+}
+function aggCanal(L) {
+  const m = new Map(); let tot = 0;
+  L.forEach((l) => { const k = canalKey(l); const s = m.get(k) || { canal: k, ventas: new Set(), unidades: 0, ingresos: 0 }; s.ventas.add(l.venta); s.unidades += l.unidades; s.ingresos += l.ingresos; tot += l.ingresos; m.set(k, s); });
+  return [...m.values()].map((s) => ({ canal: s.canal, ventas: s.ventas.size, unidades: s.unidades, ingresos: s.ingresos, share: tot ? s.ingresos / tot : 0 })).sort((a, b) => b.ingresos - a.ingresos);
+}
+function aggEnvio(L, totalIng) {
+  const em = new Map();
+  L.forEach((l) => { const k = l.envio || 'Envío a tu cuenta'; const s = em.get(k) || { envio: k, ventas: new Set(), unidades: 0, ingresos: 0, skus: new Set(), mlas: new Set() }; s.ventas.add(l.venta); s.unidades += l.unidades; s.ingresos += l.ingresos; s.skus.add(l.sku); if (l.mla) s.mlas.add(l.mla); em.set(k, s); });
+  const porEnvio = [...em.values()].map((s) => ({ envio: s.envio, ventas: s.ventas.size, unidades: s.unidades, ingresos: s.ingresos, skus: s.skus.size, mlas: s.mlas.size, share: totalIng ? s.ingresos / totalIng : 0, ticket: s.ventas.size ? s.ingresos / s.ventas.size : 0 })).sort((a, b) => b.ingresos - a.ingresos || b.unidades - a.unidades);
+  porEnvio.forEach((s, i) => { s.puesto = i + 1; });
+  return porEnvio;
+}
+// % de cada publicación sobre el total de ventas que se está mirando (todos los canales, con los filtros aplicados)
+function annotateCanal(rows, L) {
+  const tot = d3.sum(L, (l) => l.ingresos);
+  rows.forEach((r) => { r.canalShare = tot ? r.ingresos / tot : 0; });
+}
+function annotateDev(rows, skus, devs) {
+  const bp = new Map(), bs = new Map();
+  devs.forEach((l) => { const k = l.sku + '|' + pubKey(l); bp.set(k, (bp.get(k) || 0) + l.unidades); bs.set(l.sku, (bs.get(l.sku) || 0) + l.unidades); });
+  rows.forEach((r) => { r.dev = bp.get(r.sku + '|' + (r.mla || '#' + r.canal)) || 0; r.devPct = r.dev ? r.dev / (r.unidades + r.dev) : 0; });
+  const su = new Map(skus.map((s) => [s.sku, s]));
+  su.forEach((s) => { s.dev = bs.get(s.sku) || 0; s.devPct = s.dev ? s.dev / (s.unidades + s.dev) : 0; });
+  rows.forEach((r) => { const s = su.get(r.sku); r.skuDevPct = s ? s.devPct : 0; });
+}
+const devTxt = (pct, u) => u ? `${fPct(pct)} (${fInt(u)} u.)` : '—';
+function buildRank(L) {
+  const g = new Map();
+  L.forEach((l) => {
+    const k = l.sku + '|' + pubKey(l);
+    const r = g.get(k) || { sku: l.sku, mla: l.mla || null, canal: canalKey(l), titulo: l.titulo, ventas: new Set(), unidades: 0, ingresos: 0 };
+    if (!r.titulo && l.titulo) r.titulo = l.titulo;
+    r.ventas.add(l.venta); r.unidades += l.unidades; r.ingresos += l.ingresos; g.set(k, r);
+  });
+  const rows = [...g.values()].map((r) => ({ ...r, ventas: r.ventas.size, cuota: r.mla ? (CQ.map[r.mla] ?? null) : null, pub: pubLabel(r) }));
+  const tot = new Map();
+  rows.forEach((r) => { const s = tot.get(r.sku) || { sku: r.sku, ingresos: 0, unidades: 0, mlas: 0 }; s.ingresos += r.ingresos; s.unidades += r.unidades; s.mlas++; tot.set(r.sku, s); });
+  const skus = [...tot.values()].sort((a, b) => b.ingresos - a.ingresos || b.unidades - a.unidades);
+  skus.forEach((s, i) => { s.puesto = i + 1; });
+  rows.sort((a, b) => b.ingresos - a.ingresos);
+  const cnt = new Map(); rows.forEach((r) => { const n = (cnt.get(r.sku) || 0) + 1; cnt.set(r.sku, n); r.posMla = n; });
+  rows.forEach((r) => { const s = tot.get(r.sku); r.puesto = s.puesto; r.skuIng = s.ingresos; r.share = s.ingresos ? r.ingresos / s.ingresos : 0; });
+  rows.sort((a, b) => a.puesto - b.puesto || b.ingresos - a.ingresos);
+  return { rows, skus };
+}
+
+// ---------- render ----------
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const pill = (q) => { const p = el('span', 'pill' + (q == null ? ' sd' : ''), q == null ? 'sin cuota' : q + 'x'); if (q != null) p.style.background = qVar(q); return p; };
+const cuotaCell = (r) => { const td = el('td'); if (r.mla) td.append(pill(r.cuota)); else td.append(el('span', 'na', '—')); return td; };
+const pubCell = (r) => { const td = el('td'); if (r.mla) { const a = el('a', 'mono', r.mla); a.href = 'https://articulo.mercadolibre.com.ar/' + r.mla.replace(/^MLA/, 'MLA-'); a.target = '_blank'; a.rel = 'noopener'; td.append(a); if (r.canal && r.canal !== 'Mercado Libre') td.append(el('span', 'pubc', ' · ' + r.canal)); } else td.append(el('span', 'pubc', r.pub)); return td; };
+const barColor = (r) => r.mla ? qVar(r.cuota) : 'var(--oc)';
+const matchText = (r) => (r.sku + ' ' + (r.mla || '') + ' ' + (r.canal || '') + ' ' + (r.titulo || '')).toLowerCase();
+
+function render() {
+  aplicarCuotas();
+  const D = compute();
+  if (state.envioSel) { const names = new Set(D.porEnvio.map((e) => e.envio)); const before = state.envioSel.size; [...state.envioSel].forEach((n) => { if (!names.has(n)) state.envioSel.delete(n); }); if (!state.envioSel.size) state.envioSel = null; if (!state.envioSel || state.envioSel.size !== before) return render(); }
+  // estado
+  const allF = state.lineas.map((l) => l.fecha).filter(Boolean);
+  const st = document.getElementById('st-file');
+  st.replaceChildren(el('i', 'dot'), document.createTextNode(
+    (state.ejemplo ? 'Mercado Libre: sin datos' : `Mercado Libre: ${fInt(UNI.info ? UNI.info.ml : 0)} líneas de sus reportes`) +
+    (UNI.info && UNI.info.vt ? ` · Tienda Randers (VTEX): ${fInt(UNI.info.vt)} líneas` : '') +
+    (state.pedidos.length ? ` · Otros canales (Pedidos): ${fInt(UNI.info ? UNI.info.ped : 0)} líneas${UNI.info && UNI.info.pmax ? ' hasta el ' + hm(UNI.info.pmax) : ''}` : '') +
+    (D.min ? ` · del ${fmtIdx(dayIdx(D.min), true)} al ${fmtIdx(dayIdx(D.max), true)}` : '') + ` · ${fInt(D.ventas)} ventas`));
+  const dd = document.getElementById('d-desde'), dh = document.getElementById('d-hasta');
+  if (allF.length) { dd.min = dh.min = iso(d3.min(allF)); dd.max = dh.max = iso(d3.max(allF)); }
+  dd.value = state.desde; dh.value = state.hasta;
+  document.getElementById('cuota-info').textContent = state.cuotasArchivo ? `Archivo cargado: ${state.cuotasArchivo} · ${fInt(Object.keys(state.cuotas).length)} MLAs. Se usa solo para las publicaciones que la API no trae.` : 'Opcional: archivo MLA · SKU · cuota (ITEM_ID, COST_OF_FINANCING_MARKETPLACE), para publicaciones que la API no traiga.';
+  pubResumen(); fuentesResumen();
+  if (state.canalSel) { const names = new Set(D.porCanal.map((c) => c.canal)); [...state.canalSel].forEach((n) => { if (!names.has(n)) state.canalSel.delete(n); }); if (!state.canalSel.size) { state.canalSel = null; return render(); } }
+  if (D.sinCuota.length) showAlert(`${D.sinCuota.length} MLA con venta no aparecen en el archivo de cuotas: ${D.sinCuota.slice(0, 6).map((r) => r.mla).join(', ')}${D.sinCuota.length > 6 ? '…' : ''}. Figuran como "sin cuota".`);
+  else if (!document.getElementById('alert').textContent.startsWith('No se pudo')) showAlert('');
+
+  // KPIs
+  const set = (id, t) => { document.getElementById(id).textContent = t; };
+  set('k-ing', fM(D.totalIng)); set('k-ing-h', fARS(D.totalIng));
+  set('k-uni', fInt(D.unidades)); set('k-uni-h', `${fInt(D.skus.length)} SKUs · ${fInt(D.canalVista.length)} canal${D.canalVista.length === 1 ? '' : 'es'}`);
+  const top = D.skus[0];
+  set('k-top', top ? top.sku : '—'); set('k-top-h', top ? `${fM(top.ingresos)} · ${top.mlas} publicaci${top.mlas > 1 ? 'ones' : 'ón'}` : '—');
+  set('k-dev', D.devU ? fPct(D.devU / (D.unidades + D.devU)) : state.pedidos.length ? '0,0%' : '—');
+  set('k-dev-h', state.pedidos.length ? `${fInt(D.devU)} u. devueltas · ${fM(D.devI)}` : 'se calcula con el Excel de Pedidos');
+  const q1 = D.porCuota.find((r) => r.cuota === 1);
+  set('k-1x', q1 ? fPct(q1.share) : '0,0%'); set('k-1x-h', q1 ? `${fM(q1.ingresos)} · ${q1.mlas} MLAs (sobre Mercado Libre con MLA)` : '—');
+
+  // leyenda y chips
+  const present = D.porCuota.map((r) => r.cuota);
+  const lg = present.map((q) => { const s = el('span'); const w = el('i', 'sw'); w.style.background = qVar(q); s.append(w, document.createTextNode(q == null ? 'sin cuota' : q + 'x')); return s; });
+  if (D.rows.some((r) => !r.mla)) { const s = el('span'); const w = el('i', 'sw'); w.style.background = 'var(--oc)'; s.append(w, document.createTextNode('otros canales / sin MLA')); lg.push(s); }
+  document.getElementById('legend').replaceChildren(...lg);
+  const chips = document.getElementById('chips');
+  const opts = [['todas', 'Todas']].concat(present.map((q) => [q == null ? 'sd' : String(q), q == null ? 'sin cuota' : q + 'x']));
+  if (!opts.some((o) => o[0] === state.cuota)) state.cuota = 'todas';
+  const search = document.getElementById('q') || Object.assign(el('input', 'search'), { type: 'search', id: 'q', placeholder: 'Buscar SKU, MLA o título' });
+  search.setAttribute('aria-label', 'Buscar SKU, MLA o título');
+  if (!search.dataset.w) { search.dataset.w = 1; search.addEventListener('input', () => setQuery(search.value, search));  }
+  chips.replaceChildren(...opts.map(([k, lab], i) => {
+    const b = el('button', 'chip'); b.type = 'button'; b.setAttribute('aria-pressed', state.cuota === k ? 'true' : 'false');
+    if (i) { const w = el('i', 'sw'); w.style.background = qVar(k === 'sd' ? null : +k); b.append(w); }
+    b.append(document.createTextNode(lab));
+    b.addEventListener('click', () => { state.cuota = k; chips.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); drawRank(D); });
+    return b;
+  }), search);
+  lastD = D;
+
+  // resumen cuotas
+  const tb = document.getElementById('t-cuota');
+  tb.replaceChildren(...D.porCuota.map((r) => {
+    const tr = el('tr');
+    const c0 = el('td'); c0.append(pill(r.cuota)); const bar = el('div', 'qbar'); const fill = el('i'); fill.style.width = (r.share * 100) + '%'; fill.style.background = qVar(r.cuota); bar.append(fill); c0.append(bar);
+    tr.append(c0, el('td', '', fInt(r.mlas)), el('td', '', fInt(r.unidades)), el('td', '', fM(r.ingresos)), el('td', '', fPct(r.share)));
+    return tr;
+  }));
+  const tc = document.getElementById('t-canal');
+  tc.replaceChildren(...D.canalVista.map((r) => { const tr = el('tr'); const c0 = el('td'); c0.append(el('span', 'tipo', r.canal)); const bar = el('div', 'qbar'); const fill = el('i'); fill.style.width = (r.share * 100) + '%'; fill.style.background = 'var(--accent)'; bar.append(fill); c0.append(bar); tr.append(c0, el('td', '', fInt(r.ventas)), el('td', '', fInt(r.unidades)), el('td', '', fM(r.ingresos)), el('td', '', fPct(r.share))); return tr; }));
+  drawCanalChips(D);
+  drawSku(D); drawRank(D); drawEnvio(D);
+  if (typeof drawStock === 'function') { drawStock(); drawEventos(); }
+}
+function toggleCanal(name, all) {
+  if (!state.canalSel) state.canalSel = new Set([name]);
+  else if (state.canalSel.has(name)) state.canalSel.delete(name);
+  else state.canalSel.add(name);
+  if (!state.canalSel.size || state.canalSel.size >= all) state.canalSel = null;
+}
+function drawCanalChips(D) {
+  const C = D.porCanal; const isSel = (n) => !state.canalSel || state.canalSel.has(n);
+  document.querySelectorAll('.canalchips').forEach((chips) => {
+    chips.closest('.envbar').hidden = C.length < 2;
+    const all = el('button', 'chip', 'Todos'); all.type = 'button'; all.setAttribute('aria-pressed', state.canalSel ? 'false' : 'true'); all.addEventListener('click', () => { state.canalSel = null; render(); });
+    chips.replaceChildren(all, ...C.map((c) => { const b = el('button', 'chip', c.canal); b.type = 'button'; b.setAttribute('aria-pressed', isSel(c.canal) ? 'true' : 'false'); b.addEventListener('click', () => { toggleCanal(c.canal, C.length); render(); }); return b; }));
+  });
+}
+let lastD = null; const D2 = () => lastD;
+
+function drawRank(D) {
+  const tb = document.getElementById('t-rank');
+  const q = state.q.trim().toLowerCase();
+  let rows = D.rows.filter((r) => (state.cuota === 'todas' || (r.mla && (state.cuota === 'sd' ? r.cuota == null : r.cuota === +state.cuota))) && (!q || matchText(r).includes(q)));
+  const grouped = !state.sort || state.sort === 'puesto';
+  if (state.sort && state.sort !== 'puesto') {
+    const k = state.sort, dir = state.dir;
+    rows = rows.slice().sort((a, b) => { const x = a[k] ?? 999, y = b[k] ?? 999; return (typeof x === 'number' ? (x - y) : String(x).localeCompare(String(y))) * dir || b.ingresos - a.ingresos; });
+  } else if (state.sort === 'puesto' && state.dir === -1) rows = rows.slice().sort((a, b) => b.puesto - a.puesto || b.ingresos - a.ingresos);
+  window.rkVisible = rows;
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No hay ventas que coincidan con el filtro.'); td.colSpan = 11; tr.append(td); tb.replaceChildren(tr); return; }
+  const maxI = d3.max(D.rows, (r) => r.ingresos) || 1;
+  let prev = null;
+  tb.replaceChildren(...rows.map((r) => {
+    const tr = el('tr'); const first = !grouped || r.sku !== prev;
+    if (grouped && first && prev !== null) tr.className = 'grp';
+    prev = r.sku;
+    const pos = el('td', 'r pos', first ? r.puesto : '');
+    const sk = el('td', 'sku'); if (first) { sk.append(document.createTextNode(r.sku)); if (grouped) sk.append(el('span', 'skutot', fM(r.skuIng) + (r.skuDevPct ? ` · ${fPct(r.skuDevPct)} devol.` : ''))); }
+    const ml = pubCell(r);
+    const cq = cuotaCell(r);
+    const ing = el('td', 'r'); const b = el('span', 'ibar'); b.style.width = Math.max(2, 60 * r.ingresos / maxI) + 'px'; b.style.background = barColor(r); ing.append(b, document.createTextNode(fARS(r.ingresos)));
+    tr.append(pos, sk, ml, el('td', 'tit hn', r.titulo), cq, el('td', 'r', fInt(r.ventas)), el('td', 'r', fInt(r.unidades)), el('td', 'r' + (r.devPct >= 0.1 && r.dev >= 3 ? ' devhi' : ''), devTxt(r.devPct, r.dev)), ing, el('td', 'r hn', fPct(r.share)), el('td', 'r', fPct(r.canalShare || 0)));
+    return tr;
+  }));
+}
+document.querySelectorAll('#rank-main th button[data-sort]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.sort;
+  if (state.sort === k) state.dir = -state.dir; else { state.sort = k; state.dir = ['sku', 'mla', 'puesto', 'cuota'].includes(k) ? 1 : -1; }
+  document.querySelectorAll('#rank-main th').forEach((th) => th.removeAttribute('aria-sort'));
+  b.closest('th').setAttribute('aria-sort', state.dir === 1 ? 'ascending' : 'descending');
+  drawRank(lastD);
+}));
+
+function drawSku(D) {
+  const box = document.getElementById('c-sku');
+  box.replaceChildren();
+  const top = D.skus.slice(0, 15);
+  if (!top.length) { box.append(el('p', 'note', 'No hay ventas en el período elegido.')); return; }
+  const by = d3.group(D.rows, (r) => r.sku);
+  const W = Math.max(280, box.clientWidth || 600), rowH = 30, mt = 4, mb = 24, H = mt + mb + rowH * top.length;
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Top 15 SKU por ingresos');
+  const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const fg = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim();
+  const grid = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim();
+  const meas = svg.append('text').attr('font-size', 12);
+  const wOf = (t) => { meas.text(t); return meas.node().getComputedTextLength(); };
+  const ml = (d3.max(top, (s) => wOf(s.sku)) || 60) + 12, mr = (d3.max(top, (s) => wOf(fM(s.ingresos))) || 50) + 10;
+  meas.remove();
+  const x = d3.scaleLinear([0, top[0].ingresos || 1], [ml, W - mr]).nice();
+  const y = d3.scaleBand(top.map((s) => s.sku), [mt, H - mb]).padding(0.28);
+  const ticks = x.ticks(Math.max(2, Math.floor((W - ml - mr) / 100)));
+  svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', mt).attr('y2', H - mb).attr('stroke', grid);
+  svg.append('g').selectAll('text').data(ticks).join('text').attr('x', x).attr('y', H - 6).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', muted).text((t) => t === 0 ? '0' : (t / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M');
+  svg.append('g').selectAll('text').data(top).join('text').attr('x', ml - 8).attr('y', (s) => y(s.sku) + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 12).attr('font-weight', 600).attr('fill', fg).text((s) => s.sku);
+  const segs = []; top.forEach((s) => { let acc = 0; by.get(s.sku).forEach((r) => { segs.push({ r, x0: acc, x1: acc + r.ingresos }); acc += r.ingresos; }); });
+  let tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+  const show = (ev, lines) => { tip.replaceChildren(...lines.map((l, i) => el('div', i ? '' : 't1', l))); tip.hidden = false; const br = box.getBoundingClientRect(); let tx = ev.clientX - br.left + 12, ty = ev.clientY - br.top + 12; if (tx + tip.offsetWidth > br.width) tx = Math.max(0, ev.clientX - br.left - tip.offsetWidth - 12); if (ty + tip.offsetHeight > br.height) ty = Math.max(0, ev.clientY - br.top - tip.offsetHeight - 12); tip.style.left = tx + 'px'; tip.style.top = ty + 'px'; };
+  svg.append('g').selectAll('rect').data(segs).join('rect')
+    .attr('x', (g) => x(g.x0)).attr('y', (g) => y(g.r.sku)).attr('width', (g) => Math.max(1, x(g.x1) - x(g.x0) - 1)).attr('height', y.bandwidth()).attr('rx', 2)
+    .attr('fill', (g) => g.r.mla ? qCss(g.r.cuota) : getComputedStyle(document.documentElement).getPropertyValue('--oc').trim())
+    .on('mousemove', (ev, g) => { d3.select(ev.currentTarget).attr('stroke', fg).attr('stroke-width', 1.5); show(ev, [`${g.r.sku} · ${g.r.pub}`, !g.r.mla ? 'Sin cuota (no es un MLA)' : g.r.cuota == null ? 'Sin cuota' : `Cuota ${g.r.cuota}x`, `${fInt(g.r.unidades)} u. · ${fARS(g.r.ingresos)}`, `${fPct(g.r.share)} del SKU`]); })
+    .on('mouseleave', (ev) => { d3.select(ev.currentTarget).attr('stroke', null); tip.hidden = true; });
+  svg.append('g').selectAll('text').data(top).join('text').attr('x', (s) => x(s.ingresos) + 6).attr('y', (s) => y(s.sku) + y.bandwidth() / 2).attr('dy', '0.35em').attr('font-size', 12).attr('fill', muted).text((s) => fM(s.ingresos));
+}
+
+let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => lastD && drawSku(lastD), 150); });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => lastD && drawSku(lastD)); new MutationObserver(() => lastD && drawSku(lastD)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}
+
+const tsvNum = (v) => String(Math.round(v));
+const tsvPct = (v) => (v * 100).toFixed(1).replace('.', ',') + '%';
+const clean = (s) => String(s ?? '').replace(/[\t\r\n]+/g, ' ');
+function tsvRanking() {
+  const rows = (window.rkVisible || []).slice().sort((a, b) => a.puesto - b.puesto || a.posMla - b.posMla);
+  const head = ['Puesto SKU', 'SKU', 'Ingresos SKU', 'Puesto en SKU', 'Canal', 'MLA', 'Título', 'Cuota', 'Ventas', 'Unidades', 'Ingresos', '% del SKU', 'Unid. devueltas', '% devolución', '% devolución del SKU', '% del total de venta'];
+  return [head].concat(rows.map((r) => [r.puesto, clean(r.sku), tsvNum(r.skuIng), r.posMla, clean(r.canal), r.mla || '', clean(r.titulo), !r.mla ? '' : r.cuota == null ? 'sin cuota' : r.cuota + 'x', r.ventas, r.unidades, tsvNum(r.ingresos), tsvPct(r.share), r.dev || 0, tsvPct(r.devPct || 0), tsvPct(r.skuDevPct || 0), tsvPct(r.canalShare || 0)])).map((a) => a.join('\t')).join('\n');
+}
+function tsvSku() {
+  const vis = window.rkVisible || []; const m = new Map();
+  vis.forEach((r) => { const s = m.get(r.sku) || { puesto: r.puesto, sku: r.sku, ing: 0, uni: 0, mlas: [] }; s.ing += r.ingresos; s.uni += r.unidades; s.mlas.push(r); m.set(r.sku, s); });
+  const head = ['Puesto', 'SKU', 'Ingresos', 'Unidades', '% devolución', 'Cant. publicaciones', 'Publicaciones por venta (cuota)'];
+  return [head].concat([...m.values()].sort((a, b) => a.puesto - b.puesto).map((s) => [s.puesto, clean(s.sku), tsvNum(s.ing), s.uni, tsvPct(s.mlas[0].skuDevPct || 0), s.mlas.length, s.mlas.sort((a, b) => a.posMla - b.posMla).map((r) => r.mla ? `${r.mla} (${r.cuota == null ? 'sin cuota' : r.cuota + 'x'})` : clean(r.pub)).join(' > ')])).map((a) => a.join('\t')).join('\n');
+}
+function doCopy(text, label) { return saveCSV(text, label, 'copy-msg', 'copy-box'); }
+document.getElementById('b-copy').addEventListener('click', () => doCopy(tsvRanking(), 'ranking por MLA'));
+document.getElementById('b-copy-sku').addEventListener('click', () => doCopy(tsvSku(), 'resumen por SKU'));
+// todos los MLA de cada SKU: los del archivo de cuotas (aunque no hayan vendido) más los que tienen ventas
+function tsvSkuMla() {
+  const D = lastD; if (!D) return '';
+  const q = state.q.trim().toLowerCase();
+  const skus = new Map();
+  const get = (sku, mla) => { if (!skus.has(sku)) skus.set(sku, new Map()); const m = skus.get(sku); if (!m.has(mla)) m.set(mla, { mla, cuota: CQ.map[mla] ?? null, ventas: 0, unidades: 0, ingresos: 0, titulo: '', enCuotas: false }); return m.get(mla); };
+  Object.entries(CQ.skus).forEach(([mla, s]) => s.split('|').forEach((sku) => { if (sku) get(sku, mla).enCuotas = true; }));
+  D.rows.filter((r) => r.mla).forEach((r) => { const x = get(r.sku, r.mla); x.ventas += r.ventas; x.unidades += r.unidades; x.ingresos += r.ingresos; x.titulo = x.titulo || r.titulo; });
+  const puesto = new Map(D.skus.map((s) => [s.sku, s.puesto]));
+  let list = [...skus.entries()].map(([sku, m]) => ({ sku, mlas: [...m.values()], ing: d3.sum([...m.values()], (x) => x.ingresos) }));
+  if (q) list = list.filter((s) => s.sku.toLowerCase().includes(q) || s.mlas.some((x) => (x.mla + ' ' + x.titulo).toLowerCase().includes(q)));
+  list.sort((a, b) => b.ing - a.ing || a.sku.localeCompare(b.sku));
+  const head = ['SKU', 'Puesto SKU', 'MLA', 'Cuota', 'Con ventas', 'Ventas', 'Unidades', 'Ingresos', 'En archivo de cuotas', 'Título', 'Link'];
+  const out = [head];
+  list.forEach((s) => s.mlas.sort((a, b) => b.ingresos - a.ingresos || a.mla.localeCompare(b.mla)).forEach((x) => out.push([clean(s.sku), puesto.get(s.sku) || '', x.mla, x.cuota == null ? 'sin cuota' : x.cuota + 'x', x.ventas ? 'Sí' : 'No', x.ventas, x.unidades, tsvNum(x.ingresos), x.enCuotas ? 'Sí' : 'No', clean(x.titulo), 'https://articulo.mercadolibre.com.ar/' + x.mla.replace(/^MLA/, 'MLA-')])));
+  return out.map((a) => a.join('\t')).join('\n');
+}
+document.getElementById('b-sku-mla').addEventListener('click', () => doCopy(tsvSkuMla(), state.q.trim() ? 'mlas de ' + state.q.trim() : 'mlas por sku'));
+// ---------- solapa: por tipo de envío ----------
+const envLabel = () => state.envioSel ? [...state.envioSel].join(', ') : 'todos los envíos';
+function toggleEnvio(name, all) {
+  if (!state.envioSel) state.envioSel = new Set([name]);
+  else if (state.envioSel.has(name)) state.envioSel.delete(name);
+  else state.envioSel.add(name);
+  if (!state.envioSel.size || state.envioSel.size >= all) state.envioSel = null;
+}
+let envRank = null;
+function drawEnvioBar(D) {
+  const E = D.porEnvio;
+  const isSel = (n) => !state.envioSel || state.envioSel.has(n);
+  document.querySelectorAll('.envchips').forEach((chips) => {
+    const all = el('button', 'chip', 'Todos'); all.type = 'button'; all.setAttribute('aria-pressed', state.envioSel ? 'false' : 'true'); all.addEventListener('click', () => { state.envioSel = null; render(); });
+    chips.replaceChildren(all, ...E.map((e) => { const b = el('button', 'chip', e.envio); b.type = 'button'; b.setAttribute('aria-pressed', isSel(e.envio) ? 'true' : 'false'); b.addEventListener('click', () => { toggleEnvio(e.envio, E.length); render(); }); return b; }));
+  });
+}
+// ---------- distribución geográfica ----------
+const geoOpen = new Set(), geoOpenZ = new Set(); let geoAll = false, GEO = [];
+// localidad: se agrupa sin mayúsculas ni acentos y se muestra con el nombre mejor escrito
+const locKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const locBonita = (s) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s === s.toUpperCase() || s === s.toLowerCase() ? s.toLowerCase().replace(/(^|[\s(.-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s; };
+function aggGeo(L) {
+  const P = new Map(); let tot = 0;
+  for (const l of L) {
+    const z = zonaDe(l.prov, l.cp);
+    let p = P.get(z.prov); if (!p) { p = { prov: z.prov, ventas: new Set(), unidades: 0, ingresos: 0, priIng: 0, zonas: new Map() }; P.set(z.prov, p); }
+    let s = p.zonas.get(z.zona); if (!s) { s = { zona: z.zona, principal: z.principal, ventas: new Set(), unidades: 0, ingresos: 0, locs: new Map() }; p.zonas.set(z.zona, s); }
+    const lk = locKey(l.ciudad) || '—';
+    let lc = s.locs.get(lk); if (!lc) { lc = { nombre: l.ciudad ? locBonita(l.ciudad) : 'Sin localidad', ventas: new Set(), unidades: 0, ingresos: 0 }; s.locs.set(lk, lc); }
+    lc.ventas.add(l.venta); lc.unidades += l.unidades; lc.ingresos += l.ingresos;
+    p.ventas.add(l.venta); s.ventas.add(l.venta); p.unidades += l.unidades; s.unidades += l.unidades; p.ingresos += l.ingresos; s.ingresos += l.ingresos; tot += l.ingresos;
+    if (z.principal) p.priIng += l.ingresos;
+  }
+  return [...P.values()].map((p) => ({ ...p, ventas: p.ventas.size, share: tot ? p.ingresos / tot : 0, zonas: [...p.zonas.values()].map((s) => ({ ...s, ventas: s.ventas.size, share: tot ? s.ingresos / tot : 0, shareProv: p.ingresos ? s.ingresos / p.ingresos : 0, locs: [...s.locs.values()].map((c) => ({ ...c, ventas: c.ventas.size, share: tot ? c.ingresos / tot : 0, shareZona: s.ingresos ? c.ingresos / s.ingresos : 0 })).sort((a, b) => (a.nombre === 'Sin localidad') - (b.nombre === 'Sin localidad') || b.ingresos - a.ingresos) })).sort((a, b) => (b.principal === true) - (a.principal === true) || b.ingresos - a.ingresos) }))
+    .sort((a, b) => (a.prov === 'Sin dato') - (b.prov === 'Sin dato') || b.ingresos - a.ingresos);
+}
+function drawGeo(L) {
+  const G = aggGeo(L); GEO = G;
+  const tot = d3.sum(G, (p) => p.ingresos) || 1;
+  const sum = (f) => d3.sum(G, (p) => d3.sum(p.zonas.filter(f), (z) => z.ingresos));
+  const amba = sum((z) => z.zona === 'CABA' || z.zona === 'Gran Buenos Aires');
+  const pri = sum((z) => z.principal === true), inter = sum((z) => z.principal === false), sd = sum((z) => z.principal === null);
+  const box = (v, lab) => { const d = el('div', 'gs'); d.append(el('b', '', fPct(v / tot)), el('span', '', lab)); return d; };
+  document.getElementById('geo-sum').replaceChildren(box(amba, 'CABA + Gran Buenos Aires'), box(pri, 'Ciudades principales (incluye AMBA)'), box(inter, 'Interior de las provincias'), box(sd, 'Sin dato de ubicación'));
+  const sdL = L.filter((l) => !l.prov && l.cp == null), sdN = document.getElementById('geo-sd');
+  if (sdL.length) {
+    const ped = sdL.filter((l) => l.canal !== 'Mercado Libre');
+    const conGeo = L.filter((l) => l.canal !== 'Mercado Libre' && (l.prov || l.cp != null) && okDate(l.fecha));
+    const desde = conGeo.length ? d3.min(conGeo, (l) => l.fecha) : null;
+    const viejas = desde ? ped.filter((l) => okDate(l.fecha) && l.fecha < desde).length : ped.length;
+    const porCanal = d3.rollups(sdL, (v) => v.length, (l) => l.canal || '—').sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${fInt(n)}`).join(' · ');
+    sdN.textContent = `Sin ubicación: ${fInt(sdL.length)} líneas (${porCanal}).` + (ped.length ? ` En los otros canales, el Excel de Pedidos trae vacías la dirección, provincia y código postal${desde ? ` de los pedidos anteriores al ${desde.toLocaleDateString('es-AR')}` : ''} (${fInt(viejas)} de estas líneas). Si volvés a subir un Excel de Pedidos que sí la trae, se completa sola.` : '');
+    sdN.hidden = false;
+  } else sdN.hidden = true;
+  const tb = document.getElementById('t-geo');
+  if (!G.length) { const tr = el('tr'); const td = el('td', 'empty', 'No hay ventas para esta selección.'); td.colSpan = 7; tr.append(td); tb.replaceChildren(tr); return; }
+  const rows = [];
+  const maxI = d3.max(G, (p) => p.ingresos) || 1;
+  G.forEach((p) => {
+    const open = geoAll || geoOpen.has(p.prov);
+    const tr = el('tr', 'gp' + (open ? ' open' : '')); tr.tabIndex = 0; tr.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const tog = () => { if (geoAll) { geoAll = false; G.forEach((x) => geoOpen.add(x.prov)); } if (geoOpen.has(p.prov)) geoOpen.delete(p.prov); else geoOpen.add(p.prov); drawGeo(L); };
+    tr.addEventListener('click', tog); tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tog(); } });
+    const ing = el('td', 'r'); const b = el('span', 'ibar'); b.style.width = Math.max(2, 70 * p.ingresos / maxI) + 'px'; b.style.background = 'var(--accent)'; ing.append(b, document.createTextNode(fARS(p.ingresos)));
+    const pr = el('td', 'r hn'); const priShare = p.ingresos ? p.priIng / p.ingresos : 0;
+    if (p.prov !== 'Sin dato') { const m = el('span', 'mini'); const i = el('i'); i.style.width = (priShare * 100) + '%'; m.append(i); pr.append(m, document.createTextNode(fPct(priShare))); } else pr.append(el('span', 'na', '—'));
+    tr.append(el('td', '', p.prov), el('td', 'r', fInt(p.ventas)), el('td', 'r', fInt(p.unidades)), ing, el('td', 'r', fPct(p.share)), pr, el('td', 'r hn', fARS(p.ventas ? p.ingresos / p.ventas : 0)));
+    rows.push(tr);
+    if (open && !(p.zonas.length === 1 && p.zonas[0].zona === p.prov)) p.zonas.forEach((z) => {
+      const zk = p.prov + '|' + z.zona; const zopen = geoOpenZ.has(zk); const hasLocs = z.locs.length > 1 || (z.locs[0] && z.locs[0].nombre !== 'Sin localidad' && locKey(z.locs[0].nombre) !== locKey(z.zona));
+      const zr = el('tr', 'gz' + (z.principal ? ' pri' : '') + (hasLocs ? ' gzp' : '') + (zopen ? ' open' : ''));
+      if (hasLocs) { zr.tabIndex = 0; zr.setAttribute('aria-expanded', zopen ? 'true' : 'false'); const tz = () => { if (geoOpenZ.has(zk)) geoOpenZ.delete(zk); else geoOpenZ.add(zk); drawGeo(L); }; zr.addEventListener('click', tz); zr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tz(); } }); }
+      zr.append(el('td', '', z.zona), el('td', 'r', fInt(z.ventas)), el('td', 'r', fInt(z.unidades)), el('td', 'r', fARS(z.ingresos)), el('td', 'r', fPct(z.share)), el('td', 'r hn', `${fPct(z.shareProv)} de ${p.prov}`), el('td', 'r hn', fARS(z.ventas ? z.ingresos / z.ventas : 0)));
+      rows.push(zr);
+      if (hasLocs && zopen) {
+        const top = z.locs.slice(0, 25), resto = z.locs.slice(25);
+        top.forEach((c) => { const cr = el('tr', 'gl'); cr.append(el('td', '', c.nombre), el('td', 'r', fInt(c.ventas)), el('td', 'r', fInt(c.unidades)), el('td', 'r', fARS(c.ingresos)), el('td', 'r', fPct(c.share)), el('td', 'r hn', `${fPct(c.shareZona)} de la zona`), el('td', 'r hn', fARS(c.ventas ? c.ingresos / c.ventas : 0))); rows.push(cr); });
+        if (resto.length) { const cr = el('tr', 'gl'); cr.append(el('td', '', `Otras ${fInt(resto.length)} localidades`), el('td', 'r', fInt(d3.sum(resto, (c) => c.ventas))), el('td', 'r', fInt(d3.sum(resto, (c) => c.unidades))), el('td', 'r', fARS(d3.sum(resto, (c) => c.ingresos))), el('td', 'r', fPct(d3.sum(resto, (c) => c.share))), el('td', 'r hn', `${fPct(d3.sum(resto, (c) => c.shareZona))} de la zona`), el('td', 'r hn', '')); rows.push(cr); }
+      }
+    });
+  });
+  tb.replaceChildren(...rows);
+  document.getElementById('b-geo-all').textContent = geoAll || G.every((p) => geoOpen.has(p.prov)) ? 'Cerrar todas' : 'Abrir todas';
+  document.getElementById('geo-title').textContent = state.envioSel ? `Distribución geográfica · ${envLabel()}` : 'Distribución geográfica';
+}
+document.getElementById('b-geo-all').addEventListener('click', () => {
+  const allOpen = geoAll || (GEO.length && GEO.every((p) => geoOpen.has(p.prov)));
+  geoAll = false; geoOpen.clear(); if (!allOpen) GEO.forEach((p) => geoOpen.add(p.prov));
+  if (lastD) drawEnvio(lastD);
+});
+document.getElementById('b-geo-csv').addEventListener('click', () => {
+  const head = ['Provincia', 'Zona', 'Tipo', 'Localidad', 'Ventas', 'Unidades', 'Ingresos', '% del total', '% de la zona'];
+  const out = [head];
+  GEO.forEach((p) => p.zonas.forEach((z) => z.locs.forEach((c) => out.push([clean(p.prov), clean(z.zona), z.principal === true ? 'Ciudad principal' : z.principal === false ? 'Interior' : 'Sin dato', clean(c.nombre), c.ventas, c.unidades, tsvNum(c.ingresos), tsvPct(c.share), tsvPct(c.shareZona)]))));
+  copyTo(out.map((a) => a.join('\t')).join('\n'), state.envioSel ? 'distribucion geografica ' + envLabel() : 'distribucion geografica', 'copy-msg-geo', 'copy-box-geo');
+});
+function drawEnvio(D) {
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  const qq = state.q.trim().toLowerCase();
+  const matchQ = (l) => !qq || matchText(l).includes(qq);
+  const Lq = qq ? D.L.filter(matchQ) : D.L;
+  const E = qq ? aggEnvio(Lq, d3.sum(Lq, (l) => l.ingresos)) : D.porEnvio;
+  const qn = document.getElementById('env-q-note');
+  qn.hidden = !qq; qn.textContent = qq ? `Solo ventas que coinciden con «${state.q.trim()}»: ${fInt(new Set(Lq.map((l) => l.venta)).size)} ventas, ${fM(d3.sum(Lq, (l) => l.ingresos))}. Los porcentajes son sobre esas ventas.` : '';
+  const isSel = (n) => !state.envioSel || state.envioSel.has(n);
+  const top = E[0];
+  set('ke-top', top ? top.envio : '—'); set('ke-top-h', top ? `${fPct(top.share)} de los ingresos · ${fInt(top.ventas)} ventas` : '—');
+  set('ke-ing', fM(D.allIng)); set('ke-ing-h', `${fInt(D.allVentas)} ventas · ${fInt(D.allUnid)} unidades`);
+  set('ke-n', fInt(E.length)); set('ke-n-h', E.slice(0, 3).map((e) => `${e.envio} ${fPct(e.share)}`).join(' · ') || '—');
+  const maxI = d3.max(E, (e) => e.ingresos) || 1;
+  const tb = document.getElementById('t-envio');
+  if (!E.length) { const tr = el('tr'); const td = el('td', 'empty', 'No hay ventas en el período elegido.'); td.colSpan = 9; tr.append(td); tb.replaceChildren(tr); }
+  else tb.replaceChildren(...E.map((e) => {
+    const tr = el('tr', 'pick' + (isSel(e.envio) ? ' sel' : '')); tr.tabIndex = 0; tr.setAttribute('aria-selected', isSel(e.envio) ? 'true' : 'false');
+    const pick = () => { toggleEnvio(e.envio, D.porEnvio.length); render(); };
+    tr.addEventListener('click', pick); tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+    const ing = el('td', 'r'); const b = el('span', 'ibar'); b.style.width = Math.max(2, 80 * e.ingresos / maxI) + 'px'; b.style.background = 'var(--accent)'; ing.append(b, document.createTextNode(fARS(e.ingresos)));
+    tr.append(el('td', 'r pos', e.puesto), el('td', 'tipo', e.envio), el('td', 'r', fInt(e.ventas)), el('td', 'r', fInt(e.unidades)), ing, el('td', 'r', fPct(e.share)), el('td', 'r hn', fARS(e.ticket)), el('td', 'r hn', fInt(e.skus)), el('td', 'r hn', fInt(e.mlas)));
+    return tr;
+  }));
+  // chips
+  drawEnvioBar(D);
+  // detalle
+  const L = state.envioSel ? Lq.filter((l) => state.envioSel.has(envKey(l))) : Lq;
+  drawGeo(L);
+  envRank = buildRank(L);
+  annotateCanal(envRank.rows, L);
+  annotateDev(envRank.rows, envRank.skus, D.devF.filter((l) => !qq || matchText(l).includes(qq)));
+  set('env-title', state.envioSel ? `Ranking de SKU y MLA en ${envLabel()}` : 'Ranking de SKU y MLA, todos los envíos');
+  const tr2 = document.getElementById('t-rank-env');
+  const rows = envRank.rows;
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No hay ventas para esta selección.'); td.colSpan = 11; tr.append(td); tr2.replaceChildren(tr); return; }
+  const mx = d3.max(rows, (r) => r.ingresos) || 1;
+  let prev = null;
+  tr2.replaceChildren(...rows.map((r) => {
+    const tr = el('tr'); const first = r.sku !== prev; if (first && prev !== null) tr.className = 'grp'; prev = r.sku;
+    const sk = el('td', 'sku'); if (first) sk.append(document.createTextNode(r.sku), el('span', 'skutot', fM(r.skuIng) + (r.skuDevPct ? ` · ${fPct(r.skuDevPct)} devol.` : '')));
+    const ml = pubCell(r);
+    const cq = cuotaCell(r);
+    const ing = el('td', 'r'); const b = el('span', 'ibar'); b.style.width = Math.max(2, 60 * r.ingresos / mx) + 'px'; b.style.background = barColor(r); ing.append(b, document.createTextNode(fARS(r.ingresos)));
+    tr.append(el('td', 'r pos', first ? r.puesto : ''), sk, ml, el('td', 'tit hn', r.titulo), cq, el('td', 'r', fInt(r.ventas)), el('td', 'r', fInt(r.unidades)), el('td', 'r' + (r.devPct >= 0.1 && r.dev >= 3 ? ' devhi' : ''), devTxt(r.devPct, r.dev)), ing, el('td', 'r hn', fPct(r.share)), el('td', 'r', fPct(r.canalShare || 0)));
+    return tr;
+  }));
+}
+function copyTo(text, label, msgId, boxId) { return saveCSV(text, label, msgId, boxId); }
+// TSV interno -> CSV para Excel en castellano: separador ";", UTF-8 con BOM, fin de línea CRLF
+function tsvToCsv(text) {
+  return '﻿' + text.split('\n').map((line) => line.split('\t').map((c) => /[";\r\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(';')).join('\r\n') + '\r\n';
+}
+const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+let DL = null; const dlReady = (async () => { try { DL = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { DL = null; } })();
+async function saveCSV(text, label, msgId, boxId) {
+  const msg = document.getElementById(msgId), box = document.getElementById(boxId);
+  const n = text.split('\n').length - 1;
+  const filename = `${slug(label)}_${iso(new Date())}.csv`;
+  const showText = (why) => { box.value = tsvToCsv(text).slice(1); box.hidden = false; box.focus(); box.select(); msg.textContent = why + ' El contenido quedó seleccionado abajo: copialo y guardalo como .csv.'; };
+  await dlReady;
+  if (!DL) { showText('Esta vista no permite descargar archivos.'); return; }
+  msg.textContent = 'Preparando la descarga…';
+  try {
+    await DL.save({ filename, data: new Blob([tsvToCsv(text)], { type: 'text/csv;charset=utf-8' }) });
+    box.hidden = true; msg.textContent = `Descargado: ${filename} (${fInt(n)} filas).`;
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'declined') msg.textContent = 'Descarga cancelada.';
+    else if (code === 'rate_limited') msg.textContent = 'Ya hay una descarga esperando confirmación. Aceptala o cancelala y volvé a intentar.';
+    else showText('No se pudo descargar (' + (code || 'error') + ').');
+  }
+}
+document.getElementById('b-copy-env').addEventListener('click', () => {
+  const rows = envRank ? envRank.rows : [];
+  const head = ['Tipo de envío', 'Puesto SKU', 'SKU', 'Ingresos SKU', 'Puesto en SKU', 'Canal', 'MLA', 'Título', 'Cuota', 'Ventas', 'Unidades', 'Ingresos', '% del SKU', '% del total de venta'];
+  const txt = [head].concat(rows.map((r) => [clean(envLabel()), r.puesto, clean(r.sku), tsvNum(r.skuIng), r.posMla, clean(r.canal), r.mla || '', clean(r.titulo), !r.mla ? '' : r.cuota == null ? 'sin cuota' : r.cuota + 'x', r.ventas, r.unidades, tsvNum(r.ingresos), tsvPct(r.share), tsvPct(r.canalShare || 0)])).map((a) => a.join('\t')).join('\n');
+  copyTo(txt, 'ranking de ' + (state.envioSel ? envLabel() : 'todos los envios'), 'copy-msg-env', 'copy-box-env');
+});
+document.getElementById('b-copy-envsum').addEventListener('click', () => {
+  const E = lastD ? lastD.porEnvio : [];
+  const head = ['Puesto', 'Tipo de envío', 'Ventas', 'Unidades', 'Ingresos', '% ingresos', 'Ticket promedio', 'SKUs', 'MLAs'];
+  const txt = [head].concat(E.map((e) => [e.puesto, clean(e.envio), e.ventas, e.unidades, tsvNum(e.ingresos), tsvPct(e.share), tsvNum(e.ticket), e.skus, e.mlas])).map((a) => a.join('\t')).join('\n');
+  copyTo(txt, 'tipos de envío', 'copy-msg-env', 'copy-box-env');
+});
+
+// ---------- solapas ----------
+function showTab(name) {
+  if (!['sku', 'envio', 'stock', 'eventos'].includes(name)) name = 'sku';
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
+  document.getElementById('tab-sku').hidden = name !== 'sku';
+  document.getElementById('tab-envio').hidden = name !== 'envio';
+  document.getElementById('tab-stock').hidden = name !== 'stock';
+  document.getElementById('tab-eventos').hidden = name !== 'eventos';
+  if (name === 'sku' && lastD) drawSku(lastD);
+}
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); try { history.replaceState(null, '', '#' + b.dataset.tab); } catch (e) { location.hash = b.dataset.tab; } }));
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+// ---------- sincronización con Mercado Libre (conector) ----------
+const ML_SERVER = 'Ventas Randers', ML_TOOL = 'ventas_mercadolibre', VT_TOOL = 'ventas_vtex';
+let MCP = null, mlBusy = false, MCP_READY = false;
+function mlMsg(txt, kind) { const s = document.getElementById('ml-msg'); s.textContent = txt; s.className = kind || ''; }
+const isoDay = (d) => iso(d);
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+function mlLabel() {
+  if (state.sync && state.sync.at) return `Última sincronización: ${fechaHora(state.sync.at)} (ventas hasta el ${state.sync.hasta.split('-').reverse().slice(0, 2).join('/')}).`;
+  return 'Conector listo. Tocá "Traer ventas nuevas" para sumar las ventas desde el último reporte.';
+}
+function mlError(e) {
+  const code = e && e.code;
+  if (code === 'server_not_connected' || code === 'server_not_found') return `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores.`;
+  if (code === 'needs_reauth') return `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`;
+  if (code === 'selection_required') return `Tenés más de un conector llamado "${ML_SERVER}". Elegí cuál usar en el aviso de Claude y volvé a tocar el botón.`;
+  if (code === 'not_in_manifest' || code === 'approval_required' || code === 'consent_required') return 'La página necesita tu permiso para usar el conector. Tocá "Traer ventas nuevas" y aceptá el aviso.';
+  if (code === 'blocked_by_policy') return 'La organización bloqueó este conector para tu cuenta.';
+  if (code === 'tool_error') { const r = e.result; const txt = r && r.content && r.content[0] && r.content[0].text; return 'Mercado Libre: ' + (txt || e.message || 'error del servidor'); }
+  if (code === 'server_unavailable') return 'El servidor del conector no respondió. Probá de nuevo en un rato.';
+  return 'No se pudieron traer las ventas (' + (e && (e.message || code) || 'error') + ').';
+}
+function syncRange() {
+  const hoy = new Date();
+  let from;
+  if (state.sync && state.sync.hasta) from = addDays(new Date(state.sync.hasta + 'T12:00:00'), -2);
+  else { const fs = state.ejemplo ? [] : state.lineas.map((l) => l.fecha).filter(okDate); from = fs.length ? addDays(d3.max(fs), -1) : addDays(hoy, -30); }
+  if (from > hoy) from = hoy;
+  return { desde: isoDay(from), hasta: isoDay(hoy) };
+}
+async function callML(input, tool) {
+  tool = tool || ML_TOOL;
+  for (let k = 0; ; k++) {
+    try { return await MCP.callTool(ML_SERVER, tool, input, { cache: false }); }
+    catch (e) {
+      const retry = (e && e.retryable) || (e && e.code === 'tool_error' && /esperar|429/.test(JSON.stringify(e.result || '')));
+      if (!retry || k >= 2) throw e;
+      await new Promise((r) => setTimeout(r, (e.retryAfterMs || 2000 * (k + 1)) + Math.random() * 1000));
+    }
+  }
+}
+async function syncML() {
+  if (!MCP || mlBusy) return;
+  mlBusy = true; const btn = document.getElementById('b-ml'); btn.disabled = true;
+  const { desde, hasta } = syncRange();
+  try {
+    let offset = 0, total = null, traidas = [];
+    mlMsg(`Trayendo ventas del ${desde.split('-').reverse().join('/')} al ${hasta.split('-').reverse().join('/')}…`);
+    while (offset !== null) {
+      const res = await callML({ desde, hasta, offset });
+      const p = res && res.payload;
+      if (!p || !Array.isArray(p.lineas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene ventas.' };
+      traidas = traidas.concat(p.lineas); total = p.total;
+      offset = p.siguiente_offset ?? null;
+      mlMsg(`Trayendo ventas… ${fInt(Math.min(offset ?? total, total))} de ${fInt(total)} órdenes`);
+    }
+    const nuevas = traidas.filter((l) => l && l.mla && /^MLA\d+/i.test(l.mla)).map((l) => {
+      const f = new Date(l.fecha);
+      return { venta: String(l.venta), fecha: okDate(f) ? f : null, estado: String(l.estado || ''), sku: String(l.sku || 'sin SKU'), mla: String(l.mla).toUpperCase(), titulo: String(l.titulo || ''), unidades: Number(l.unidades) || 1, ingresos: Number(l.ingresos) || 0, envio: normEnvio(String(l.envio || '') || null), prov: String(l.provincia || ''), ciudad: String(l.localidad || ''), cp: cpNum(l.cp) };
+    });
+    if (state.ejemplo) state.archivos = [];
+    const base = state.ejemplo ? [] : state.lineas.slice();
+    const idx = new Map(base.map((l, i) => [l.venta + '|' + l.sku + '|' + l.mla, i]));
+    let add = 0, upd = 0;
+    nuevas.forEach((l) => {
+      const k = l.venta + '|' + l.sku + '|' + l.mla;
+      if (idx.has(k)) {
+        // el reporte de Mercado Libre trae más detalle (estado y envío): la API solo lo pisa si la venta se canceló o se devolvió después
+        const i = idx.get(k); const o = base[i];
+        const peor = estadoML(o.estado) === 'Venta' && estadoML(l.estado) !== 'Venta';
+        const geo = !o.prov && l.prov;
+        if (peor || geo) { base[i] = { ...o, ...(peor ? { estado: l.estado } : {}), ...(geo ? { prov: l.prov, ciudad: l.ciudad, cp: l.cp } : {}) }; upd++; }
+      }
+      else { idx.set(k, base.length); base.push(l); add++; }
+    });
+    state.lineas = base; state.ejemplo = false; bumpData();
+    if (!state.archivos.includes('Mercado Libre (API)')) state.archivos = state.archivos.concat('Mercado Libre (API)');
+    state.sync = { at: new Date().toISOString(), hasta };
+    render();
+    await saveVentas();
+    mlMsg(`${mlLabel()} ${add ? fInt(add) + ' líneas nuevas' : 'Sin ventas nuevas'}${upd ? ', ' + fInt(upd) + ' actualizadas' : ''}.`, 'ok');
+  } catch (e) { mlMsg(mlError(e), 'bad'); }
+  finally { mlBusy = false; btn.disabled = false; }
+}
+document.getElementById('b-ml').addEventListener('click', syncML);
+
+// ---------- Tienda Randers (VTEX) por API ----------
+let vtBusy = false;
+function vtMsg(txt, kind) { const s = document.getElementById('vt-msg'); s.textContent = txt; s.className = kind || ''; }
+const dm = (d) => d.split('-').reverse().join('/');
+function vtLabel() {
+  const v = state.vtSync;
+  if (v && v.at) return `Última sincronización: ${fechaHora(v.at)}. Tienda Randers sale de VTEX desde el ${dm(v.desde0)} hasta el ${dm(v.hasta)}${v.hasta < isoDay(new Date()) ? ' (falta completar: tocá el botón para seguir)' : ''}.`;
+  return 'Conector listo. La primera vez trae el historial de Tienda Randers (puede tardar unos minutos) y desde ahí reemplaza al Excel de Pedidos para ese canal.';
+}
+function vtError(e) { return mlError(e).replace('Mercado Libre: ', 'VTEX: ').replace('No se pudieron traer las ventas', 'No se pudieron traer los pedidos'); }
+function vtInicio() {
+  // primera vez: desde el pedido más viejo de Tienda Randers que haya cargado (máximo 2 años, límite de VTEX)
+  const hoy = new Date(); const tope = addDays(hoy, -720);
+  const fs = state.pedidos.filter((p) => canalLabel(p.canal) === 'Tienda Randers' && okDate(p.fecha)).map((p) => p.fecha);
+  let d = fs.length ? d3.min(fs) : addDays(hoy, -365);
+  if (d < tope) d = tope;
+  return isoDay(d);
+}
+async function syncVT() {
+  if (!MCP || vtBusy) return;
+  vtBusy = true; const btn = document.getElementById('b-vt'); btn.disabled = true;
+  const hoy = isoDay(new Date());
+  const prim = !(state.vtSync && state.vtSync.desde0);
+  const desde0 = prim ? vtInicio() : state.vtSync.desde0;
+  // después de la primera vez se revisan los últimos 30 días, para tomar cancelaciones y devoluciones
+  let desde = prim ? desde0 : (state.vtSync.hasta < isoDay(addDays(new Date(), -30)) ? state.vtSync.hasta : isoDay(addDays(new Date(), -30)));
+  if (desde < desde0) desde = desde0;
+  let add = 0, upd = 0, traidos = 0;
+  try {
+    const idx = new Map(state.vtex.map((l, i) => [l.venta + '|' + l.sku + '|' + l.n, i]));
+    let ini = new Date(desde + 'T12:00:00');
+    while (isoDay(ini) <= hoy) {
+      const fin = addDays(ini, 14); const a = isoDay(ini), b = isoDay(fin) > hoy ? hoy : isoDay(fin);
+      let pagina = 1;
+      while (pagina) {
+        vtMsg(`Trayendo pedidos del ${dm(a)} al ${dm(b)}${pagina > 1 ? ` (página ${pagina})` : ''}… ${fInt(traidos)} pedidos hasta ahora.`);
+        const res = await callML({ desde: a, hasta: b, pagina }, VT_TOOL);
+        const p = res && res.payload;
+        if (!p || !Array.isArray(p.lineas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene pedidos.' };
+        traidos += p.ordenes || 0;
+        for (const l of p.lineas) {
+          const f = new Date(l.fecha);
+          const v = { venta: String(l.venta), n: Number(l.n) || 1, fecha: okDate(f) ? f : null, estado: String(l.estado || ''), sku: String(l.sku || 'sin SKU'), titulo: String(l.titulo || ''), unidades: Number(l.unidades) || 1, ingresos: Number(l.ingresos) || 0, envio: String(l.envio || ''), prov: String(l.provincia || ''), ciudad: String(l.localidad || ''), cp: cpNum(l.cp), ext: String(l.marketplace_externo || '') };
+          const k = v.venta + '|' + v.sku + '|' + v.n;
+          if (idx.has(k)) { const i = idx.get(k); const o = state.vtex[i]; if (!v.prov && o.prov) { v.prov = o.prov; v.ciudad = o.ciudad; v.cp = o.cp; } if (JSON.stringify(packV(o)) !== JSON.stringify(packV(v))) { state.vtex[i] = v; upd++; } }
+          else { idx.set(k, state.vtex.length); state.vtex.push(v); add++; }
+        }
+        pagina = p.siguiente_pagina || null;
+      }
+      // avance guardado por tramo: si se corta, la próxima vez sigue desde acá
+      if (prim || b > state.vtSync.hasta) state.vtSync = { desde0, hasta: b, at: new Date().toISOString() };
+      else state.vtSync = { ...state.vtSync, at: new Date().toISOString() };
+      bumpData(); render();
+      const err = await saveVtex(); if (err) throw { message: 'no se pudo guardar: ' + err };
+      ini = addDays(fin, 1);
+    }
+    vtMsg(`${vtLabel()} ${add ? fInt(add) + ' líneas nuevas' : 'Sin pedidos nuevos'}${upd ? ', ' + fInt(upd) + ' actualizadas' : ''}.`, 'ok');
+  } catch (e) { vtMsg(vtError(e) + (state.vtSync && state.vtSync.hasta ? ` Lo traído hasta el ${dm(state.vtSync.hasta)} quedó guardado.` : ''), 'bad'); }
+  finally { vtBusy = false; btn.disabled = false; }
+}
+document.getElementById('b-vt').addEventListener('click', syncVT);
+
+// ---------- publicaciones y cuotas por API ----------
+const PUB_TOOL = 'publicaciones_mercadolibre';
+let pubBusy = false;
+function pubMsg(txt, kind) { const s = document.getElementById('pub-msg'); s.textContent = txt; s.className = kind || ''; }
+const fmtPct = (x) => (Math.round(x * 100) / 100).toLocaleString('es-AR') + '%';
+function pubResumen() {
+  if (pubBusy || !MCP_READY) return;
+  const n = Object.keys(state.pubs).length;
+  if (!n) { pubMsg('Conector listo. Tocá "Actualizar publicaciones" para traer MLA, SKU y cuotas desde Mercado Libre.'); return; }
+  const sinT = [...CQ.sinTabla.values()].reduce((a, b) => a + b, 0);
+  const sinF = Object.values(state.pubs).filter((p) => p.fin == null).length;
+  pubMsg(`${fInt(n)} publicaciones${state.pubSync && state.pubSync.at ? ', actualizadas el ' + fechaHora(state.pubSync.at) : ''}. ${fInt(CQ.api)} con cuota según la tabla${sinT ? `, ${fInt(sinT)} con un % que no está en la tabla (abrí "Tabla de cuotas")` : ''}${sinF ? `, ${fInt(sinF)} sin dato de financiación` : ''}.`, sinT ? 'bad' : 'ok');
+}
+function fuentesResumen() {
+  const r = document.getElementById('fuentes-res'); if (!r) return;
+  const ult = (arr) => { const f = arr.filter(okDate); return f.length ? fmtIdx(dayIdx(d3.max(f)), true) : null; };
+  const p = [];
+  const ml = ult(state.ejemplo ? [] : state.lineas.map((l) => l.fecha)); p.push('Mercado Libre: ' + (ml ? 'hasta el ' + ml : 'sin datos'));
+  const pe = ult(state.pedidos.map((x) => x.fecha)); p.push('Pedidos: ' + (pe ? 'hasta el ' + pe : 'sin datos'));
+  p.push('Tienda Randers por API: ' + (state.vtSync && state.vtSync.hasta ? 'hasta el ' + state.vtSync.hasta.split('-').reverse().slice(0, 2).join('/') : 'sin conectar'));
+  const np = Object.keys(state.pubs).length;
+  p.push('Cuotas: ' + (np ? `API (${fInt(np)} publicaciones)` : state.cuotasArchivo ? 'archivo' : 'sin datos'));
+  p.push('Stock: ' + (state.stockActualizado ? fechaHora(state.stockActualizado).split(' ')[0] : 'sin cargar'));
+  r.textContent = p.join(' · ');
+}
+async function syncPubs() {
+  if (!MCP || pubBusy) return;
+  pubBusy = true; const btn = document.getElementById('b-pub'); btn.disabled = true;
+  let ok = false, altas = 0, antes = 0;
+  try {
+    const nuevas = {}; let n = 0; const previas = new Set(Object.keys(state.pubs)); antes = previas.size;
+    for (const estado of ['active', 'paused']) {
+      let scroll = null, vueltas = 0;
+      do {
+        pubMsg(`Trayendo publicaciones ${estado === 'active' ? 'activas' : 'pausadas'}… ${fInt(n)} hasta ahora.`);
+        const res = await callML(scroll ? { estado, scroll } : { estado }, PUB_TOOL);
+        const p = res && res.payload;
+        if (!p || !Array.isArray(p.publicaciones)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene publicaciones.' };
+        for (const x of p.publicaciones) {
+          const fin = typeof x.financiacion === 'number' ? x.financiacion : null;
+          nuevas[String(x.mla).toUpperCase()] = { fin, skus: (x.skus || []).map(String), tit: String(x.titulo || ''), st: String(x.estado || estado), lt: String(x.tipo || '') };
+          n++;
+        }
+        scroll = typeof p.scroll === 'string' && p.scroll ? p.scroll : null; vueltas++;
+      } while (scroll && vueltas < 500);
+    }
+    if (!n) throw { code: 'tool_error', message: 'Mercado Libre no devolvió publicaciones.' };
+    altas = Object.keys(nuevas).filter((m) => !previas.has(m)).length;
+    // SKUs nuevos: el título de la publicación sirve de nombre si todavía no hay uno
+    for (const p of Object.values(nuevas)) for (const sku of p.skus) if (!state.skuTit[sku] && p.tit) state.skuTit[sku] = p.tit;
+    state.pubs = nuevas; state.pubSync = { at: new Date().toISOString() };
+    const err = await savePubs();
+    if (err) throw { message: 'no se pudo guardar: ' + err };
+    ok = true;
+  } catch (e) { pubMsg(mlError(e).replace('No se pudieron traer las ventas', 'No se pudieron traer las publicaciones'), 'bad'); }
+  finally {
+    pubBusy = false; btn.disabled = false;
+    if (ok) { render(); if (altas && antes) document.getElementById('pub-msg').textContent += ` ${fInt(altas)} publicaciones nuevas desde la última vez.`; if (!document.getElementById('cmap').hidden) drawCmap(); }
+  }
+}
+document.getElementById('b-pub').addEventListener('click', syncPubs);
+
+function cmapMsg(txt, bad) { const s = document.getElementById('cmap-msg'); s.textContent = txt || ''; s.hidden = !txt; s.classList.toggle('bad', !!bad); }
+let cmapEdit = null;
+const cmapCopia = () => (cmapEdit || cmapFilas().map((r) => r.slice()));
+function drawCmap() {
+  const tb = document.getElementById('t-cmap'); if (!tb) return;
+  const filas = cmapCopia();
+  tb.replaceChildren(...filas.map((f, i) => {
+    const tr = el('tr');
+    const inp = (v, k, lbl) => { const td = el('td', 'r'); const x = document.createElement('input'); x.type = 'number'; x.step = k === 0 ? '0.1' : '1'; x.min = '0'; x.value = isNaN(v) ? '' : v; x.setAttribute('aria-label', lbl); x.addEventListener('input', () => { cmapEdit = cmapCopia(); cmapEdit[i][k] = x.value === '' ? NaN : Number(x.value); cmapMsg(''); }); td.append(x); return td; };
+    const del = el('td', 'r'); const b = el('button', 'btn-x', 'Quitar'); b.type = 'button'; b.addEventListener('click', () => { cmapEdit = cmapCopia(); cmapEdit.splice(i, 1); drawCmap(); }); del.append(b);
+    tr.append(inp(f[0], 0, '% de financiación, fila ' + (i + 1)), inp(f[1], 1, 'Cuotas, fila ' + (i + 1)), el('td', 'r num', fInt(CQ.porFila.get(f[0]) || 0)), del);
+    return tr;
+  }));
+  const sin = document.getElementById('cmap-sin');
+  const lista = [...CQ.sinTabla.entries()].sort((a, b) => b[1] - a[1]);
+  sin.hidden = !lista.length;
+  sin.textContent = lista.length ? 'Porcentajes que trajo Mercado Libre y no están en la tabla: ' + lista.map(([p, c]) => `${fmtPct(p)} (${fInt(c)} ${c === 1 ? 'publicación' : 'publicaciones'})`).join(', ') + '. Agregalos con la cantidad de cuotas que corresponda.' : '';
+}
+document.getElementById('b-cmap').addEventListener('click', () => {
+  const box = document.getElementById('cmap'), b = document.getElementById('b-cmap');
+  box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) drawCmap();
+});
+document.getElementById('b-cmap-add').addEventListener('click', () => { cmapEdit = cmapCopia(); cmapEdit.push([NaN, NaN]); drawCmap(); });
+document.getElementById('b-cmap-save').addEventListener('click', async () => {
+  const filas = cmapCopia().filter((f) => !(isNaN(f[0]) && isNaN(f[1])));
+  if (!filas.length || filas.some((f) => isNaN(f[0]) || isNaN(f[1]) || f[0] < 0 || f[1] < 1)) { cmapMsg('Completá el % y la cantidad de cuotas en todas las filas (cuotas desde 1).', true); return; }
+  const pcts = filas.map((f) => Math.round(f[0] * 100) / 100); if (new Set(pcts).size !== pcts.length) { cmapMsg('Hay dos filas con el mismo %.', true); return; }
+  state.cuotaMap = filas.map((f) => [Math.round(f[0] * 100) / 100, Math.round(f[1])]).sort((a, b) => a[0] - b[0]); cmapEdit = null;
+  render(); drawCmap();
+  const err = await saveCuotaMap();
+  cmapMsg(err ? 'Se aplicó, pero no se pudo guardar: ' + err : 'Tabla guardada y aplicada.', !!err);
+});
+async function bootML(dbReady) {
+  try { MCP = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { MCP = null; }
+  const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt');
+  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
+  btn.disabled = false; bv.disabled = false;
+  let info = null;
+  try { info = await MCP.listTools(ML_SERVER); } catch (e) { info = null; }
+  const srv = info && info.servers && info.servers.find((s) => s.server === ML_SERVER);
+  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  mlMsg(mlLabel());
+  MCP_READY = true; const bp = document.getElementById('b-pub');
+  const hasPub = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === PUB_TOOL);
+  if (!hasPub) { pubMsg(`El conector "${ML_SERVER}" no tiene la herramienta de publicaciones: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bp.disabled = true; } else { bp.disabled = false; pubResumen(); }
+  const hasVt = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === VT_TOOL);
+  if (!hasVt) { vtMsg(`El conector "${ML_SERVER}" no tiene la herramienta de VTEX: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bv.disabled = true; } else vtMsg(vtLabel());
+  await dbReady;
+  let perm = 'prompt';
+  try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
+  // con permiso ya dado, se sincroniza solo al abrir (una vez cada 30 minutos como máximo)
+  const fresh = state.sync && state.sync.at && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
+  if (perm === 'granted' && !fresh) await syncML();
+  const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
+  const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
+  if (perm === 'granted' && hasPub && !pfresh) await syncPubs();
+  if (perm === 'granted' && hasVt && state.vtSync && !vfresh) syncVT();
+}
+
+function setQuery(v, from) {
+  state.q = v;
+  ['q', 'q-env', 'q-stock'].forEach((id) => { const e = document.getElementById(id); if (e && e !== from && e.value !== v) e.value = v; });
+  if (lastD) { drawRank(lastD); drawEnvio(lastD); drawStock(); }
+}
+document.getElementById('q-env').addEventListener('input', (e) => setQuery(e.target.value, e.target));
+
+// ---------- stock, eventos y proyección ----------
+const EVENTOS_SUGERIDOS = [
+  ['Black Friday', '2025-11-26', '2025-11-30'], ['Navidad', '2025-12-07', '2025-12-19'],
+  ['Hot Sale', '2026-05-11', '2026-05-17'], ['Día de la Madre', '2026-10-05', '2026-10-15'], ['Cyber Monday', '2026-11-02', '2026-11-06'],
+  ['Black Friday', '2026-11-25', '2026-11-29'], ['Navidad', '2026-12-07', '2026-12-19'],
+  ['Hot Sale', '2027-05-10', '2027-05-16'], ['Día de la Madre', '2027-10-04', '2027-10-14'], ['Cyber Monday', '2027-11-01', '2027-11-05']
+];
+let STOCK_VER = 0, EV_VER = 0;
+const dayIdx = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const isoIdx = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : null; };
+const fmtIdx = (i, y) => { const d = new Date(i * 864e5); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}${y ? '/' + d.getUTCFullYear() : ''}`; };
+const fX = (v) => '×' + v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fDec = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: v < 10 ? 1 : 0, maximumFractionDigits: v < 10 ? 1 : 0 });
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+// guardado de stock y eventos
+let stockT = null, evT = null;
+function saveStockSoon() { clearTimeout(stockT); stockT = setTimeout(saveStock, 700); }
+async function saveStock() {
+  state.stockActualizado = new Date().toISOString();
+  if (!DB) { LS.set('rk.stock', { map: state.stock, archivo: state.stockArchivo, actualizado: state.stockActualizado }); return null; }
+  try { await DB.doc('config/stock').set({ map: state.stock, archivo: state.stockArchivo || '', actualizado: state.stockActualizado }); return null; }
+  catch (e) { const m = (e && (e.message || e.code)) || 'error'; stockMsg('No se pudo guardar el stock: ' + m, true); return m; }
+}
+function saveEventosSoon() { clearTimeout(evT); evT = setTimeout(saveEventos, 600); }
+async function saveEventos() {
+  const msg = document.getElementById('ev-msg');
+  if (!DB) { LS.set('rk.eventos', state.eventos); msg.textContent = 'Guardado en este navegador.'; return; }
+  try { await DB.doc('config/eventos').set({ lista: state.eventos, actualizado: new Date().toISOString() }); msg.textContent = 'Guardado.'; }
+  catch (e) { msg.textContent = 'No se pudo guardar: ' + ((e && (e.message || e.code)) || 'error'); }
+}
+async function loadStockEventos() {
+  if (!DB) {
+    const s = LS.get('rk.stock'); if (s && s.map) { state.stock = s.map; state.stockArchivo = s.archivo || ''; state.stockActualizado = s.actualizado || null; }
+    const e = LS.get('rk.eventos'); if (Array.isArray(e)) state.eventos = e;
+    state.eventosCargados = true; STOCK_VER++; EV_VER++; return;
+  }
+  try {
+    const [s, e] = await Promise.all([DB.doc('config/stock').get(), DB.doc('config/eventos').get()]);
+    if (s.exists) { const d = s.data(); state.stock = { ...(d.map || {}) }; state.stockArchivo = d.archivo || ''; state.stockActualizado = d.actualizado || null; }
+    if (e.exists) state.eventos = (e.data().lista || []).filter((x) => x && x.id).map((x) => ({ ...x }));
+  } catch (err) {}
+  state.eventosCargados = true; STOCK_VER++; EV_VER++;
+  DB.doc('config/stock').onSnapshot((snap) => { if (!snap.exists || snap.metadata.hasPendingWrites) return; const d = snap.data(); if (d.actualizado && d.actualizado !== state.stockActualizado) { state.stock = { ...(d.map || {}) }; state.stockArchivo = d.archivo || ''; state.stockActualizado = d.actualizado; STOCK_VER++; drawStock(); } }, () => {});
+  DB.doc('config/eventos').onSnapshot((snap) => { if (!snap.exists || snap.metadata.hasPendingWrites) return; const l = (snap.data().lista || []).filter((x) => x && x.id).map((x) => ({ ...x })); if (JSON.stringify(l) !== JSON.stringify(state.eventos) && !document.activeElement.closest('#t-eventos')) { state.eventos = l; EV_VER++; drawStock(); drawEventos(); } }, () => {});
+}
+
+// carga de stock desde archivo
+function stockMsg(txt, bad) { const s = document.getElementById('stock-msg'); s.textContent = txt || ''; s.hidden = !txt; s.classList.toggle('bad', !!bad); }
+function parseStock(wb) {
+  for (const name of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null });
+    for (let i = 0; i < Math.min(rows.length, 40); i++) {
+      const h = (rows[i] || []).map((c) => c == null ? '' : String(c).trim());
+      const cs = h.findIndex((x) => /^sku$/i.test(x)) >= 0 ? h.findIndex((x) => /^sku$/i.test(x)) : h.findIndex((x) => /^sku/i.test(x));
+      if (cs < 0) continue;
+      let cq = -1;
+      for (const p of [/^stock\s*disponible/i, /^disponible/i, /^stock/i, /^existencia/i, /^cantidad/i, /^unidades/i, /^f[ií]sico/i]) { cq = h.findIndex((x, j) => j !== cs && p.test(x)); if (cq >= 0) break; }
+      if (cq < 0) throw new Error('Encontré la columna SKU pero no una de stock (Stock, Disponible, Cantidad o Existencia).');
+      const map = {};
+      rows.slice(i + 1).forEach((r) => { if (!r) return; const sku = r[cs] == null ? '' : String(r[cs]).trim(); const v = toNum(r[cq]); if (!sku || v == null) return; map[sku] = (map[sku] || 0) + v; });
+      if (!Object.keys(map).length) throw new Error('El archivo no tiene filas con SKU y stock.');
+      return { map, col: h[cq] };
+    }
+  }
+  throw new Error('No encontré una columna SKU.');
+}
+async function onStock(file) {
+  if (!file) return;
+  stockMsg('Leyendo ' + file.name + '…');
+  let res;
+  try { res = parseStock(await readBook(file)); } catch (e) { stockMsg('No se pudo leer el archivo: ' + e.message, true); return; }
+  const n = Object.keys(res.map).length;
+  const vendidos = new Set(unify().map((l) => l.sku));
+  const sinVenta = Object.keys(res.map).filter((s) => !vendidos.has(s)).length;
+  state.stock = res.map; state.stockArchivo = file.name; STOCK_VER++;
+  drawStock();
+  stockMsg(`Leído: ${fInt(n)} SKUs (columna "${res.col}")${sinVenta ? `, ${fInt(sinVenta)} sin ventas registradas` : ''}. Guardando…`);
+  const err = await saveStock();
+  stockMsg(err ? `Se aplicó en pantalla pero no se pudo guardar (${err}).` : `Listo: ${fInt(n)} SKUs con stock (columna "${res.col}")${sinVenta ? `, ${fInt(sinVenta)} sin ventas registradas` : ''}. Guardado.`, !!err);
+}
+wireDrop('drop-stock', 'f-stock', onStock);
+
+// motor de proyección
+let PJ = { key: '', res: null };
+function evList() {
+  return state.eventos.map((e) => ({ ...e, a: isoIdx(e.desde), b: isoIdx(e.hasta) })).filter((e) => e.nombre && e.a != null && e.b != null && e.b >= e.a);
+}
+function projection() {
+  const P = state.proj;
+  const key = [DATA_VER, STOCK_VER, EV_VER, P.h, P.over, P.under].join('|');
+  if (PJ.key === key) return PJ.res;
+  const lines = unify().filter((l) => l.fecha && !/cancelad/i.test(l.estado || ''));
+  if (!lines.length) { PJ = { key, res: null }; return null; }
+  let lastTs = lines[0].fecha, firstIdx = Infinity;
+  const skuD = new Map(), glob = new Map(), info = new Map();
+  for (const l of lines) {
+    if (l.fecha > lastTs) lastTs = l.fecha;
+    const d = dayIdx(l.fecha); if (d < firstIdx) firstIdx = d;
+    let m = skuD.get(l.sku); if (!m) { m = new Map(); skuD.set(l.sku, m); }
+    m.set(d, (m.get(d) || 0) + l.unidades); glob.set(d, (glob.get(d) || 0) + l.unidades);
+  }
+  const endIdx = dayIdx(lastTs) - (lastTs.getHours() < 20 ? 1 : 0);
+  for (const l of lines) {
+    const d = dayIdx(l.fecha); let s = info.get(l.sku);
+    if (!s) { s = { u90: 0, i90: 0, uAll: 0, iAll: 0, canales: new Set(), titulo: '' }; info.set(l.sku, s); }
+    s.uAll += l.unidades; s.iAll += l.ingresos; if (!s.titulo && l.titulo) s.titulo = l.titulo;
+    if (d > endIdx - 90) { s.u90 += l.unidades; s.i90 += l.ingresos; }
+    if (d > endIdx - 180) s.canales.add(canalKey(l));
+  }
+  const devS = new Map(); (UNI.devs || []).forEach((l) => { if (l.fecha && dayIdx(l.fecha) > endIdx - 180) devS.set(l.sku, (devS.get(l.sku) || 0) + l.unidades); });
+  const sold180 = new Map(); lines.forEach((l) => { if (dayIdx(l.fecha) > endIdx - 180) sold180.set(l.sku, (sold180.get(l.sku) || 0) + l.unidades); });
+  const evs = evList(); const evDay = new Map();
+  evs.forEach((e) => { for (let d = e.a; d <= e.b; d++) if (!evDay.has(d)) evDay.set(d, e); });
+  const base = (daily, from, n) => { let sum = 0, cnt = 0; for (let d = from; d >= Math.max(firstIdx, from - 400) && cnt < n; d--) { if (evDay.has(d)) continue; sum += daily.get(d) || 0; cnt++; } return cnt ? sum / cnt : 0; };
+  // efecto medido de cada evento pasado
+  const occ = evs.filter((e) => e.b <= endIdx && e.a >= firstIdx + 7).map((e) => {
+    let u = 0; for (let d = e.a; d <= e.b; d++) u += glob.get(d) || 0;
+    const days = e.b - e.a + 1, b = base(glob, e.a - 1, 28);
+    return { ...e, days, lift: b > 0 ? (u / days) / b : null };
+  }).filter((o) => o.lift != null);
+  const byName = new Map();
+  occ.forEach((o) => { const k = o.nombre.trim().toLowerCase(); const a = byName.get(k) || []; a.push(o); byName.set(k, a); });
+  const liftG = new Map([...byName].map(([k, a]) => [k, d3.mean(a, (o) => o.lift)]));
+  const skuLift = (daily, k) => {
+    const g = liftG.get(k); if (g == null) return 1;
+    let ev = 0, exp = 0; (byName.get(k) || []).forEach((o) => { for (let d = o.a; d <= o.b; d++) ev += daily.get(d) || 0; exp += base(daily, o.a - 1, 28) * o.days; });
+    if (exp <= 0) return g;
+    const w = Math.min(1, ev / 30); const own = Math.max(g * 0.5, Math.min(g * 2, ev / exp)); // un SKU puede apartarse del efecto general, pero no más de la mitad o el doble
+    return w * own + (1 - w) * g;
+  };
+  const H = P.h;
+  const futuros = evs.filter((e) => e.b > endIdx).sort((a, b) => a.a - b.a);
+  const enHorizonte = futuros.filter((e) => e.a <= endIdx + H);
+  // canales y cuotas para las sugerencias
+  const canalesAll = new Set(); info.forEach((s) => s.canales.forEach((c) => canalesAll.add(c)));
+  const skuMlas = new Map(); Object.entries(CQ.skus || {}).forEach(([mla, s]) => s.split('|').forEach((sku) => { if (!sku) return; const a = skuMlas.get(sku) || []; a.push(mla); skuMlas.set(sku, a); }));
+  lines.forEach((l) => { if (l.mla) { const a = skuMlas.get(l.sku) || []; if (!a.includes(l.mla)) a.push(l.mla); skuMlas.set(l.sku, a); } });
+  const skus = new Set([...info.keys()].filter((s) => info.get(s).uAll > 0 && (skuD.get(s) && [...skuD.get(s).keys()].some((d) => d > endIdx - 365))));
+  Object.keys(state.stock).forEach((s) => skus.add(s));
+  const rows = [];
+  for (const sku of skus) {
+    const daily = skuD.get(sku) || new Map(); const s = info.get(sku) || { u90: 0, i90: 0, uAll: 0, iAll: 0, canales: new Set(), titulo: state.skuTit[sku] || '' };
+    const rate = 0.6 * base(daily, endIdx, 28) + 0.4 * base(daily, endIdx, 90);
+    const lifts = new Map(); const liftOf = (e) => { const k = e.nombre.trim().toLowerCase(); if (!lifts.has(k)) lifts.set(k, skuLift(daily, k)); return lifts.get(k); };
+    const mult = (d) => { const e = evDay.get(d); return e && d > endIdx ? liftOf(e) : 1; };
+    let proj = 0; for (let d = endIdx + 1; d <= endIdx + H; d++) proj += rate * mult(d);
+    const stock = state.stock[sku];
+    let agota = null;
+    if (stock != null && stock > 0 && rate > 0) { let cum = 0; for (let d = endIdx + 1; d <= endIdx + 365; d++) { cum += rate * mult(d); if (cum >= stock) { agota = d; break; } } }
+    const cov = stock == null ? null : stock <= 0 ? 0 : rate <= 0 ? Infinity : agota ? agota - endIdx : 366;
+    const price = s.u90 ? s.i90 / s.u90 : s.uAll ? s.iAll / s.uAll : 0;
+    let est = 'nd';
+    if (stock != null) {
+      if (stock <= 0 && rate > 0) est = 'out';
+      else if (stock <= 0) est = 'nada';
+      else if (cov < P.under) est = 'low';
+      else if (cov > P.over) est = 'over';
+      else est = 'ok';
+    }
+    const dv = devS.get(sku) || 0, sv = sold180.get(sku) || 0;
+    rows.push({ dev180: dv, devPct: dv ? dv / (dv + sv) : 0, sku, titulo: s.titulo || state.skuTit[sku] || '', stock, rate, proj, cov, agota, price, valor: stock > 0 ? stock * price : 0, est, u90: s.u90, canales: s.canales, mlas: skuMlas.get(sku) || [], need: Math.max(0, Math.ceil(proj - (stock || 0))), lifts: enHorizonte.map((e) => ({ nombre: e.nombre, a: e.a, b: e.b, lift: liftOf(e) })), liftOf });
+  }
+  const occByName = byName;
+  PJ = { key, res: { rows, endIdx, firstIdx, H, evs, occ, liftG, futuros, enHorizonte, canalesAll, occByName } };
+  return PJ.res;
+}
+
+const EST = { out: ['Sin stock', 'out', 0], low: ['Reponer', 'low', 1], over: ['Sobrestock', 'over', 2], ok: ['OK', 'ok', 3], nada: ['Sin stock ni venta', '', 4], nd: ['Sin stock cargado', '', 5] };
+function recomendar(r, R) {
+  const tips = [];
+  const prox = R.futuros.find((e) => e.a > R.endIdx && e.a <= R.endIdx + 75);
+  if (r.est === 'over') {
+    const ev = prox && r.liftOf(prox);
+    if (prox && ev > 1.3) tips.push(`Sumalo a ${prox.nombre} (${fmtIdx(prox.a)}) con un descuento: en ese evento sus ventas suelen multiplicarse ${fX(ev)}.`);
+    const faltan = [...R.canalesAll].filter((c) => !r.canales.has(c));
+    if (r.canales.size && faltan.length) tips.push(`Hoy no vende en ${faltan.join(', ')}: publicalo ahí también.`);
+    const cuotas = r.mlas.map((m) => CQ.map[m]).filter((q) => q != null);
+    if (cuotas.length && Math.max(...cuotas) <= 1) tips.push('Sus publicaciones están solo en 1 cuota: probá sumar cuotas sin interés.');
+    if (!r.u90) tips.push('No vendió en los últimos 90 días: revisá que la publicación esté activa y con buen precio.');
+    if (r.devPct >= 0.08 && r.dev180 >= 3) tips.push(`Tiene ${fPct(r.devPct)} de devoluciones en 180 días (${fInt(r.dev180)} u.): revisá fotos, descripción y medidas antes de empujarlo.`);
+    tips.push('Si con eso no alcanza, bajá el precio o armalo en combo con un producto que se venda bien.');
+  }
+  else if (r.est === 'low' || r.est === 'out') {
+    const evs = r.lifts.filter((l) => l.lift > 1.3);
+    if (r.est === 'out') tips.push(`Estás dejando de vender ~${fInt(Math.round(r.rate * 30))} u. por mes (${fM(r.rate * 30 * r.price)}).`);
+    else tips.push(`Se agota aprox. el ${fmtIdx(r.agota)}.`);
+    tips.push(`Para cubrir los próximos ${R.H} días necesitás ${fInt(r.need)} u. más${evs.length ? ` (incluye ${evs.map((l) => `${l.nombre} ${fX(l.lift)}`).join(', ')})` : ''}.`);
+    if (r.devPct >= 0.1 && r.dev180 >= 5) tips.push(`Ojo: ${fPct(r.devPct)} de devoluciones en 180 días (${fInt(r.dev180)} u.). Revisá el motivo antes de reponer mucho.`);
+  }
+  return tips;
+}
+
+let stockFiltro = null, stockSort = null, stockDir = 1;
+function drawStock() {
+  const R = projection();
+  const P = state.proj;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  document.getElementById('p-h').value = String(P.h); document.getElementById('p-over').value = P.over; document.getElementById('p-under').value = P.under;
+  const nStock = Object.keys(state.stock).length;
+  set('stock-info', nStock ? `Usando: ${state.stockArchivo || 'stock editado a mano'} · ${fInt(nStock)} SKUs${state.stockActualizado ? ' · actualizado ' + fechaHora(state.stockActualizado) : ''}. Soltá un archivo nuevo para reemplazarlo.` : 'Un Excel o CSV con una columna SKU y otra de stock (Stock, Disponible, Cantidad o Existencia). También podés editar el stock en la tabla.');
+  const tb = document.getElementById('t-stock'), recs = document.getElementById('recs');
+  if (!R) { tb.replaceChildren(); recs.replaceChildren(el('p', 'note', 'Cargá ventas para ver la proyección.')); return; }
+  const H = R.H;
+  document.getElementById('th-proj').textContent = `Proyección ${H} d`;
+  set('kp-l', `Venta proyectada ${H} días`);
+  const tu = d3.sum(R.rows, (r) => r.proj), ti = d3.sum(R.rows, (r) => r.proj * r.price);
+  set('kp-u', fInt(Math.round(tu)) + ' u.'); set('kp-u-h', `desde el ${fmtIdx(R.endIdx + 1)} hasta el ${fmtIdx(R.endIdx + H)}`);
+  set('kp-i', fM(ti)); set('kp-i-h', 'a precio promedio de los últimos 90 días');
+  const low = R.rows.filter((r) => r.est === 'low' || r.est === 'out'), over = R.rows.filter((r) => r.est === 'over');
+  set('kp-r', fInt(low.length) + ' SKUs'); set('kp-r-h', low.length ? `${fInt(R.rows.filter((r) => r.est === 'out').length)} ya sin stock · faltan ${fInt(d3.sum(low, (r) => r.need))} u.` : nStock ? 'ninguno por debajo del mínimo' : 'cargá el stock para calcularlo');
+  set('kp-s', over.length ? fM(d3.sum(over, (r) => r.valor)) : '—'); set('kp-s-h', over.length ? `${fInt(over.length)} SKUs cubren más de ${P.over} días` : nStock ? 'ninguno por encima del máximo' : 'cargá el stock para calcularlo');
+  const pe = document.getElementById('proj-eventos');
+  pe.textContent = R.enHorizonte.length ? `Eventos en el período: ${R.enHorizonte.map((e) => { const g = R.liftG.get(e.nombre.trim().toLowerCase()); return `${e.nombre} (${fmtIdx(e.a)}–${fmtIdx(e.b)}, ${g ? fX(g) + ' en total' : 'sin historial, no suma'})`; }).join(' · ')}. Datos de ventas hasta el ${fmtIdx(R.endIdx, true)}.` : `No hay eventos cargados en los próximos ${H} días. Datos de ventas hasta el ${fmtIdx(R.endIdx, true)}.`;
+
+  // recomendaciones
+  if (!nStock) recs.replaceChildren(el('p', 'note', 'Cargá el stock (arriba) para ver qué reponer y qué tiene sobrestock.'));
+  else {
+    const L = low.slice().sort((a, b) => b.need * b.price - a.need * a.price).slice(0, 9);
+    const O = over.slice().sort((a, b) => b.valor - a.valor).slice(0, 9);
+    const card = (r) => {
+      const c = el('div', 'rec ' + EST[r.est][1]);
+      const h = el('div', 'rh'); h.append(el('b', '', r.sku), el('span', 'st ' + EST[r.est][1], EST[r.est][0]), el('span', '', r.titulo)); c.append(h);
+      const covTxt = r.cov === Infinity ? 'sin ventas en 90 días' : r.cov > 365 ? 'más de un año' : `${fInt(r.cov)} días`;
+      c.append(el('div', 'rf', r.est === 'over' ? `Stock ${fInt(r.stock)} u. (${fM(r.valor)}) · vende ${fDec(r.rate * 30)} u./mes · alcanza para ${covTxt}.` : `Stock ${fInt(r.stock)} u. · vende ${fDec(r.rate * 30)} u./mes · cobertura ${covTxt}.`));
+      const ul = el('ul'); recomendar(r, R).forEach((t) => ul.append(el('li', '', t))); c.append(ul);
+      return c;
+    };
+    const parts = [];
+    if (O.length) parts.push(el('h3', 'rgh', `Mucho stock y poca venta (${fInt(over.length)} SKUs, ${fM(d3.sum(over, (r) => r.valor))} inmovilizados)`), ...O.map(card));
+    if (L.length) parts.push(el('h3', 'rgh', `Reponer pronto (${fInt(low.length)} SKUs)`), ...L.map(card));
+    if (over.length > O.length || low.length > L.length) parts.push(el('p', 'note rgh', 'Se muestran los 9 más importantes de cada grupo; el resto está en la tabla de abajo (filtrá por estado).'));
+    recs.replaceChildren(...(parts.length ? parts : [el('p', 'note', 'Todo en orden: ningún SKU está por debajo del mínimo ni por encima del máximo de cobertura.')]));
+  }
+
+  // tabla
+  const chips = document.getElementById('chips-stock');
+  const counts = {}; R.rows.forEach((r) => { counts[r.est] = (counts[r.est] || 0) + 1; });
+  const qs = document.getElementById('q-stock');
+  chips.replaceChildren(...[['todos', 'Todos']].concat(['out', 'low', 'over', 'ok', 'nd'].filter((k) => counts[k]).map((k) => [k, `${EST[k][0]} (${fInt(counts[k])})`])).map(([k, lab]) => {
+    const b = el('button', 'chip', lab); b.type = 'button'; b.setAttribute('aria-pressed', (stockFiltro || 'todos') === k ? 'true' : 'false');
+    b.addEventListener('click', () => { stockFiltro = k === 'todos' ? null : k; drawStock(); }); return b;
+  }), qs);
+  const q = state.q.trim().toLowerCase();
+  let rows = R.rows.filter((r) => (!stockFiltro || r.est === stockFiltro) && (!q || (r.sku + ' ' + r.titulo).toLowerCase().includes(q)));
+  const val = (r, k) => k === 'est' ? EST[r.est][2] : k === 'cov' ? (r.cov == null ? 1e9 : r.cov === Infinity ? 1e8 : r.cov) : k === 'stock' ? (r.stock ?? -1) : r[k];
+  if (stockSort) rows.sort((a, b) => { const x = val(a, stockSort), y = val(b, stockSort); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * stockDir || b.proj - a.proj; });
+  else rows.sort((a, b) => EST[a.est][2] - EST[b.est][2] || (a.est === 'over' ? b.valor - a.valor : b.proj - a.proj));
+  window.stockVisible = rows;
+  const maxP = d3.max(rows, (r) => r.proj) || 1;
+  tb.replaceChildren(...rows.map((r) => {
+    const tr = el('tr');
+    const inp = el('input', 'stk-in'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.value = r.stock == null ? '' : String(r.stock); inp.placeholder = '—'; inp.setAttribute('aria-label', 'Stock de ' + r.sku);
+    inp.addEventListener('change', () => { const v = inp.value.trim() === '' ? null : Math.max(0, Number(inp.value)); if (v == null || isNaN(v)) delete state.stock[r.sku]; else state.stock[r.sku] = v; if (!state.stockArchivo) state.stockArchivo = 'stock editado a mano'; STOCK_VER++; saveStockSoon(); drawStock(); });
+    const sc = el('td', 'r'); sc.append(inp);
+    const pc = el('td', 'r'); const b = el('span', 'ibar'); b.style.width = Math.max(2, 50 * r.proj / maxP) + 'px'; b.style.background = 'var(--accent)'; pc.append(b, document.createTextNode(fInt(Math.round(r.proj)) + ' u.'));
+    const covTxt = r.cov == null ? '—' : r.cov === Infinity ? 'sin venta' : r.cov > 365 ? '+1 año' : fInt(r.cov) + ' d';
+    const et = el('td'); et.append(el('span', 'st ' + EST[r.est][1], EST[r.est][0]));
+    tr.append(el('td', 'sku', r.sku), el('td', 'tit hn', r.titulo), sc, el('td', 'r', fDec(r.rate)), pc, el('td', 'r', covTxt), el('td', 'r hn', r.agota ? fmtIdx(r.agota, true) : r.stock != null && r.stock <= 0 ? 'agotado' : '—'), et, el('td', 'r hn' + (r.devPct >= 0.1 && r.dev180 >= 3 ? ' devhi' : ''), devTxt(r.devPct, r.dev180)), el('td', 'r hn', r.valor ? fM(r.valor) : '—'));
+    return tr;
+  }));
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', 'No hay SKUs para este filtro.'); td.colSpan = 10; tr.append(td); tb.replaceChildren(tr); }
+}
+document.querySelectorAll('#t-stock-main th button[data-ssort]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.ssort; if (stockSort === k) stockDir = -stockDir; else { stockSort = k; stockDir = (k === 'sku' || k === 'est' || k === 'cov') ? 1 : -1; }
+  document.querySelectorAll('#t-stock-main th').forEach((th) => th.removeAttribute('aria-sort')); b.closest('th').setAttribute('aria-sort', stockDir === 1 ? 'ascending' : 'descending'); drawStock();
+}));
+const projParam = (id, k, min) => document.getElementById(id).addEventListener('change', (e) => { const v = Math.max(min, Number(e.target.value) || state.proj[k]); state.proj[k] = v; LS.set('rk.proj', state.proj); drawStock(); });
+projParam('p-h', 'h', 7); projParam('p-over', 'over', 15); projParam('p-under', 'under', 1);
+(() => { const p = LS.get('rk.proj'); if (p && p.h) state.proj = { ...state.proj, ...p }; })();
+document.getElementById('q-stock').addEventListener('input', (e) => setQuery(e.target.value, e.target));
+document.getElementById('b-stock-csv').addEventListener('click', () => {
+  const R = projection(); const rows = window.stockVisible || [];
+  const head = ['SKU', 'Título', 'Stock', '% devolución 180 días', 'Venta por día', `Proyección ${R ? R.H : ''} días`, 'Cobertura (días)', 'Se agota', 'Estado', 'Faltan para cubrir', 'Precio promedio', 'Stock en $', 'Recomendación'];
+  const txt = [head].concat(rows.map((r) => [clean(r.sku), clean(r.titulo), r.stock ?? '', tsvPct(r.devPct), String(Math.round(r.rate * 100) / 100).replace('.', ','), Math.round(r.proj), r.cov == null ? '' : r.cov === Infinity ? 'sin venta' : r.cov > 365 ? '365+' : r.cov, r.agota ? fmtIdx(r.agota, true) : '', EST[r.est][0], r.need, tsvNum(r.price), tsvNum(r.valor), clean(recomendar(r, R).join(' '))])).map((a) => a.join('\t')).join('\n');
+  copyTo(txt, 'proyeccion de stock', 'copy-msg-stock', 'copy-box-stock');
+});
+document.getElementById('b-stock-tpl').addEventListener('click', () => {
+  const R = projection(); const skus = new Set([...(R ? R.rows.map((r) => r.sku) : []), ...Object.keys(state.stock)]);
+  const tit = new Map((R ? R.rows : []).map((r) => [r.sku, r.titulo]));
+  const txt = [['SKU', 'Título', 'Stock']].concat([...skus].sort().map((s) => [clean(s), clean(tit.get(s) || state.skuTit[s] || ''), state.stock[s] ?? ''])).map((a) => a.join('\t')).join('\n');
+  copyTo(txt, 'planilla de stock', 'copy-msg-stock', 'copy-box-stock');
+});
+
+// eventos
+function drawEventos() {
+  const R = projection();
+  const tb = document.getElementById('t-eventos');
+  document.getElementById('b-ev-sug').hidden = state.eventos.length > 0;
+  const list = state.eventos.slice().sort((a, b) => (a.desde || '').localeCompare(b.desde || ''));
+  if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', 'Todavía no hay eventos. Cargá las fechas sugeridas o agregá uno.'); td.colSpan = 6; tr.append(td); tb.replaceChildren(tr); return; }
+  tb.replaceChildren(...list.map((e) => {
+    const tr = el('tr');
+    const inp = (type, field, label) => { const i = el('input'); i.type = type; i.value = e[field] || ''; i.setAttribute('aria-label', label); i.addEventListener('change', () => { e[field] = i.value.trim(); EV_VER++; saveEventosSoon(); drawEventos(); drawStock(); }); const td = el('td'); td.append(i); return td; };
+    const a = isoIdx(e.desde), b = isoIdx(e.hasta);
+    const ef = el('td', 'ef');
+    if (a == null || b == null || b < a) ef.append(el('span', '', 'Revisá las fechas.'));
+    else if (R) {
+      const k = (e.nombre || '').trim().toLowerCase();
+      const o = R.occ.find((x) => x.id === e.id);
+      const g = R.liftG.get(k); const n = (R.occByName.get(k) || []).length;
+      if (o) { ef.append(el('b', '', fX(o.lift)), el('span', '', ' medido frente a los 28 días previos')); }
+      else if (b <= R.endIdx) ef.append(el('span', '', a < R.firstIdx + 7 ? 'Antes de tus datos: no se puede medir.' : 'No se pudo medir.'));
+      else if (g) { ef.append(el('b', '', fX(g)), el('span', '', ` esperado (según ${n} fecha${n > 1 ? 's' : ''} pasada${n > 1 ? 's' : ''})`)); }
+      else ef.append(el('span', '', 'Sin historial con este nombre: no suma en la proyección.'));
+    }
+    const del = el('button', 'btn-x', 'Quitar'); del.type = 'button'; del.addEventListener('click', () => { state.eventos = state.eventos.filter((x) => x.id !== e.id); EV_VER++; saveEventosSoon(); drawEventos(); drawStock(); });
+    const tdx = el('td'); tdx.append(del);
+    tr.append(inp('text', 'nombre', 'Nombre del evento'), inp('date', 'desde', 'Desde'), inp('date', 'hasta', 'Hasta'), el('td', 'r', a != null && b != null && b >= a ? fInt(b - a + 1) : '—'), ef, tdx);
+    return tr;
+  }));
+}
+document.getElementById('b-ev-add').addEventListener('click', () => {
+  const hoy = iso(new Date());
+  state.eventos.push({ id: newId(), nombre: 'Nuevo evento', desde: hoy, hasta: hoy }); EV_VER++; saveEventosSoon(); drawEventos(); drawStock();
+  const inputs = document.querySelectorAll('#t-eventos input[type=text]'); const last = [...inputs].find((i) => i.value === 'Nuevo evento'); if (last) { last.focus(); last.select(); }
+});
+document.getElementById('b-ev-sug').addEventListener('click', () => {
+  state.eventos = EVENTOS_SUGERIDOS.map(([nombre, desde, hasta]) => ({ id: newId(), nombre, desde, hasta })); EV_VER++; saveEventos(); drawEventos(); drawStock();
+});
+
+render();
+showTab(location.hash.slice(1));
+let dbReadyResolve; const dbReady = new Promise((r) => { dbReadyResolve = r; });
+boot().finally(() => dbReadyResolve());
+bootML(dbReady);
+</script>
+

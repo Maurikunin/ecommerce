@@ -1,0 +1,14 @@
+name = "ventas-randers"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# App ID de la aplicación de Mercado Libre (no es secreto; paso 3 de LEEME.md)
+ML_CLIENT_ID = "PEGAR_ACA_TU_APP_ID"
+# Nombre de la cuenta VTEX, lo que va antes de .myvtex.com (paso 3 de LEEME.md)
+VTEX_ACCOUNT = "PEGAR_ACA_TU_CUENTA_VTEX"
+
+# ID del espacio KV creado en Cloudflare (paso 2 y 3 de LEEME.md)
+[[kv_namespaces]]
+binding = "KV"
+id = "PEGAR_ACA_EL_ID_DEL_KV"
