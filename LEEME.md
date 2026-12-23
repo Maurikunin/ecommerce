@@ -52,16 +52,16 @@ Claude los carga en `wrangler.toml` y los sube al repositorio. Esperá a que te 
 3. La primera vez te pide conectar GitHub: autorizá a Cloudflare y dale acceso a este repositorio.
 4. Elegí el repositorio del proyecto.
 5. En la configuración:
-   - **Project name:** `ventas-randers`. Tiene que ser exactamente este nombre, el mismo que figura en `wrangler.toml`.
+   - **Project name:** `ecommerce`. Tiene que ser exactamente el mismo `name` que figura en `wrangler.toml`.
    - **Build command:** vacío.
    - **Deploy command:** `npx wrangler deploy` (viene así por defecto).
 6. Tocá **Save and Deploy** y esperá a que termine.
-7. La dirección del servidor aparece en la página del Worker, parecida a `https://ventas-randers.TU-USUARIO.workers.dev`. De acá en adelante la llamamos **TU_URL**.
+7. La dirección del servidor aparece en la página del Worker, parecida a `https://ecommerce.TU-USUARIO.workers.dev`. De acá en adelante la llamamos **TU_URL**.
 
 ## 5. Cloudflare: cargar los secretos
 
 1. **Generar la MCP_KEY:** en tu gestor de contraseñas, generá una clave nueva de 40 caracteres, solo letras y números, y guardala como "MCP_KEY tablero".
-2. **Cargar los cuatro secretos:** en el Worker `ventas-randers`, andá a **Settings → Variables and Secrets** y tocá **Add**. Cargá estos cuatro, cada uno con **Type: Secret**:
+2. **Cargar los cuatro secretos:** en el Worker `ecommerce`, andá a **Settings → Variables and Secrets** y tocá **Add**. Cargá estos cuatro, cada uno con **Type: Secret**:
 
    | Nombre | Valor |
    |---|---|
@@ -138,7 +138,7 @@ De cada venta el servidor devuelve solo producto, SKU, cantidades, importes, est
 
 | Mensaje | Qué hacer |
 |---|---|
-| El despliegue falla con "name mismatch" | El nombre del Worker en Cloudflare tiene que ser `ventas-randers`. |
+| El despliegue falla con "name mismatch" | El nombre del Worker en Cloudflare tiene que ser igual al `name` de `wrangler.toml` (`ecommerce`). |
 | "La cuenta de Mercado Libre todavía no está autorizada" | Repetí el paso 7. |
 | "Mercado Libre rechazó el token: invalid_grant" | El permiso venció o se revocó: repetí el paso 7. |
 | "redirect_uri mismatch" al autorizar | La URI del paso 6 no coincide exacta con `TU_URL/auth/callback`. |

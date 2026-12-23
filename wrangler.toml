@@ -1,4 +1,5 @@
-name = "ventas-randers"
+name = "ecommerce"
+workers_dev = true
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 
