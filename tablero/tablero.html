@@ -478,7 +478,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     <ul>
       <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
       <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
-      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre, estados que hablan de devolución, reembolso al comprador o no entregado. En VTEX, factura de devolución. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
+      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En VTEX, factura de devolución o pedido cancelado después de facturado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 45 días de Mercado Libre y 60 de VTEX. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
       <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
     </ul>
     <h3>Tipos de envío</h3>
@@ -1676,6 +1676,12 @@ async function syncML() {
   // desde dónde: si hay una carga a medias o al día, 2 días antes de lo último traído; si es la primera vez, desde HIST_DESDE
   const desde0 = s0.desde0 || (s0.hasta ? null : HIST_DESDE);
   let desde = s0.hasta ? isoAdd(s0.hasta, -2) : (desde0 || syncRange().desde);
+  // una vez por día se revisan los últimos 45 días: así entran las cancelaciones y devoluciones que pasan después de la venta
+  const revisar = !!(s0.hasta && s0.hasta >= isoAdd(hoy, -3) && (!s0.revisado || Date.now() - new Date(s0.revisado).getTime() > 20 * 3600 * 1000));
+  if (revisar && isoAdd(hoy, -45) < desde) desde = isoAdd(hoy, -45);
+  // una sola vez: volver a pasar por todo el período con la detección de devoluciones nueva (sigue donde quedó si se corta)
+  const v2pend = !s0.v2;
+  if (v2pend) { const ini = desde0 || s0.desde0 || HIST_DESDE; desde = s0.v2hasta ? isoAdd(s0.v2hasta, -1) : ini; if (desde < ini) desde = ini; }
   if (desde0 && desde < desde0) desde = desde0;
   if (desde > hoy) desde = hoy;
   const dias = []; for (let d = desde; d <= hoy; d = isoAdd(d, 1)) dias.push(d);
@@ -1686,14 +1692,15 @@ async function syncML() {
     const PAR = 3, GUARDAR = 15; let hechos = 0, desdeGuardado = 0;
     for (let g = 0; g < dias.length; g += PAR) {
       const grupo = dias.slice(g, g + PAR);
-      mlMsg(`Trayendo ventas de Mercado Libre: ${dm(grupo[0])}${dias.length > 1 ? ` (día ${fInt(g + 1)} de ${fInt(dias.length)})` : ''}… ${fInt(cont.add)} líneas nuevas hasta ahora.`);
+      mlMsg(`${v2pend && s0.hasta ? 'Revisando todo el período para detectar devoluciones' : revisar ? 'Revisando cancelaciones y devoluciones de los últimos 45 días' : 'Trayendo ventas de Mercado Libre'}: ${dm(grupo[0])}${dias.length > 1 ? ` (día ${fInt(g + 1)} de ${fInt(dias.length)})` : ''}… ${fInt(cont.add)} líneas nuevas hasta ahora.`);
       const res = await Promise.all(grupo.map(traerDiaML));
       res.forEach((r) => mergeML(base, idx, r, cont));
       hechos += grupo.length; desdeGuardado += grupo.length;
       const ultimo = grupo[grupo.length - 1];
       if (desdeGuardado >= GUARDAR || g + PAR >= dias.length) {
         desdeGuardado = 0;
-        state.sync = { desde0: desde0 || s0.desde0 || null, hasta: ultimo, at: new Date().toISOString() };
+        const fin = g + PAR >= dias.length;
+        state.sync = { desde0: desde0 || s0.desde0 || null, hasta: s0.hasta && s0.hasta > ultimo ? s0.hasta : ultimo, at: new Date().toISOString(), revisado: (revisar || v2pend) && fin ? new Date().toISOString() : (s0.revisado || null), v2: v2pend ? fin : true, v2hasta: v2pend && !fin ? ultimo : null };
         if (!state.archivos.includes('Mercado Libre (API)')) state.archivos = state.archivos.concat('Mercado Libre (API)');
         bumpData(); render(); await saveVentas();
       }
@@ -1728,8 +1735,8 @@ async function syncVT() {
   const hoy = isoDay(new Date());
   const prim = !(state.vtSync && state.vtSync.desde0);
   const desde0 = prim ? vtInicio() : state.vtSync.desde0;
-  // después de la primera vez se revisan los últimos 30 días, para tomar cancelaciones y devoluciones
-  let desde = prim ? desde0 : (state.vtSync.hasta < isoDay(addDays(new Date(), -30)) ? state.vtSync.hasta : isoDay(addDays(new Date(), -30)));
+  // después de la primera vez se revisan los últimos 60 días, para tomar cancelaciones y devoluciones
+  let desde = prim ? desde0 : (state.vtSync.hasta < isoDay(addDays(new Date(), -60)) ? state.vtSync.hasta : isoDay(addDays(new Date(), -60)));
   if (desde < desde0) desde = desde0;
   let add = 0, upd = 0, traidos = 0;
   try {
@@ -1884,7 +1891,7 @@ async function bootML(dbReady) {
   let perm = 'prompt';
   try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
   // con permiso ya dado, se sincroniza solo al abrir (una vez cada 30 minutos como máximo)
-  const fresh = state.sync && state.sync.at && state.sync.hasta >= isoAdd(isoDay(new Date()), -1) && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
+  const fresh = state.sync && state.sync.at && state.sync.v2 && state.sync.hasta >= isoAdd(isoDay(new Date()), -1) && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
   if (perm === 'granted' && !fresh) await syncML();
   const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
   const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
