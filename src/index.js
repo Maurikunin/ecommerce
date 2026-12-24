@@ -24,6 +24,7 @@ const ML_API = 'https://api.mercadolibre.com';
 const ML_AUTH = 'https://auth.mercadolibre.com.ar/authorization';
 const PAGE = 40;   // órdenes por llamada: el plan gratuito permite 50 consultas salientes por llamada
 const TZ = '-03:00';
+const PUB_PAGE = 20; // publicaciones por llamada: 1 búsqueda + 20 detalles + costos, dentro del límite de 50 consultas
 
 export default {
   async fetch(req, env) {
@@ -192,14 +193,16 @@ const CAMP_RE = /(\d+x_campaign|pcj|cuota|ahora-|installment|co-funded)/i;
 function itemSkus(it) {
   const out = new Set();
   const attrSku = (attrs) => { const a = (attrs || []).find((x) => x && x.id === 'SELLER_SKU'); return a && (a.value_name || (a.values && a.values[0] && a.values[0].name)); };
-  if (it.seller_custom_field) out.add(String(it.seller_custom_field).trim());
-  const a = attrSku(it.attributes); if (a) out.add(String(a).trim());
+  // el SKU del vendedor es el atributo SELLER_SKU; seller_custom_field solo cuando no está
+  const a = attrSku(it.attributes);
+  if (a) out.add(String(a).trim()); else if (it.seller_custom_field) out.add(String(it.seller_custom_field).trim());
   for (const v of it.variations || []) {
-    if (v.seller_custom_field) out.add(String(v.seller_custom_field).trim());
-    const b = attrSku(v.attributes); if (b) out.add(String(b).trim());
+    const b = attrSku(v.attributes);
+    if (b) out.add(String(b).trim()); else if (v.seller_custom_field) out.add(String(v.seller_custom_field).trim());
   }
   out.delete(''); return [...out];
 }
+function cuotasCampana(camp) { for (const c of camp || []) { const m = /^(\d+)x_campaign$/i.exec(c); if (m) return Number(m[1]); } return null; }
 function itemCampanas(it) {
   const t = (it.tags || []).filter((x) => CAMP_RE.test(x));
   const st = (it.sale_terms || []).find((x) => x && x.id === 'INSTALLMENTS_CAMPAIGN');
@@ -208,7 +211,7 @@ function itemCampanas(it) {
 }
 // El % de financiación viene en los datos de la publicación / SKU. Se busca en atributos, sale_terms y campos
 // cuyo nombre hable de financiación (financing, cost_of_financing, installments…), en la publicación y en cada variación.
-const FIN_KEY = /financ|cost_of_financing|installment|cuota/i;
+const FIN_KEY = /financing_cost|cost_of_financing|financing_add_on|costo_de_financiaci/i;
 function numPct(v) {
   if (v == null) return null;
   if (typeof v === 'number') return isFinite(v) ? v : null;
@@ -261,15 +264,14 @@ async function costoFinanciacion(env, it, camp) {
 async function publicacionesML(env, args) {
   const estado = (args && args.estado) === 'paused' ? 'paused' : 'active';
   const t = await accessToken(env);
-  const q = new URLSearchParams({ search_type: 'scan', status: estado, limit: String(PAGE) });
+  const q = new URLSearchParams({ search_type: 'scan', status: estado, limit: String(PUB_PAGE) });
   if (args && args.scroll) q.set('scroll_id', String(args.scroll));
   const res = await mlGet(env, `/users/${t.user_id}/items/search?` + q.toString());
   const ids = res.results || [];
-  const items = [];
-  for (let i = 0; i < ids.length; i += 20) {
-    const r = await mlGet(env, '/items?include_attributes=all&ids=' + ids.slice(i, i + 20).join(','));
-    for (const x of r || []) if (x && x.code === 200 && x.body) items.push(x.body);
-  }
+  // Mercado Libre ya no acepta el pedido múltiple (/items?ids=…): se piden de a una
+  const items = []; let fallidas = 0;
+  await pool(ids, 6, async (id) => { try { items.push(await mlGet(env, `/items/${id}?include_attributes=all`)); } catch (e) { fallidas++; } });
+  if (ids.length && !items.length) throw new ToolError('Mercado Libre no devolvió el detalle de las publicaciones.');
   const memo = new Map(); let sinCosto = 0;
   await pool(items, 4, async (it) => {
     const camp = itemCampanas(it); it._camp = camp;
@@ -285,12 +287,12 @@ async function publicacionesML(env, args) {
     const fin = f.item != null ? f.item : vars.length ? vars[0] : it._costo ? it._costo.financiacion : null;
     return {
       mla: String(it.id).toUpperCase(), titulo: it.title || '', estado: it.status || estado, tipo: it.listing_type_id || '', precio: it.price ?? null,
-      skus: itemSkus(it), campanas: it._camp, financiacion: fin, financiacion_por_sku: f.porSku,
+      skus: itemSkus(it), campanas: it._camp, cuotas_campana: cuotasCampana(it._camp), financiacion: fin, financiacion_por_sku: f.porSku,
       fuente: f.item != null ? f.ruta : vars.length ? 'variaciones (SKU)' : it._costo ? 'listing_prices' : null,
       cargo_pct: it._costo ? it._costo.cargo_pct : null
     };
   });
-  return { estado, total: (res.paging && res.paging.total) || null, scroll: ids.length ? (res.scroll_id || null) : null, sin_costo: sinCosto, publicaciones };
+  return { estado, total: (res.paging && res.paging.total) || null, scroll: ids.length ? (res.scroll_id || null) : null, sin_costo: sinCosto, sin_detalle: fallidas, publicaciones };
 }
 async function diagnosticoML(env, args) {
   const mla = String((args && args.mla) || '').toUpperCase();
@@ -405,7 +407,7 @@ const TOOLS = [
   },
   {
     name: 'publicaciones_mercadolibre', title: 'Publicaciones de Mercado Libre',
-    description: `Publicaciones de la cuenta (de a ${PAGE}) con sus SKUs, tipo, campañas de cuotas y el % de costo de financiación (financing_add_on_fee de listing_prices). Pasá estado "active" o "paused"; si "scroll" no es null, volvé a llamar con ese scroll hasta que venga null.`,
+    description: `Publicaciones de la cuenta (de a ${PUB_PAGE}) con sus SKUs, tipo, campañas de cuotas y el % de costo de financiación (financing_add_on_fee de listing_prices). Pasá estado "active" o "paused"; si "scroll" no es null, volvé a llamar con ese scroll hasta que venga null.`,
     inputSchema: { type: 'object', properties: { estado: { type: 'string', enum: ['active', 'paused'] }, scroll: { type: 'string', description: 'El scroll de la respuesta anterior.' } } },
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
