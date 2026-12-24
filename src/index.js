@@ -95,14 +95,27 @@ async function mlToken(env, params) {
   if (!r.ok || !j.access_token) throw new ToolError('Mercado Libre rechazó el token: ' + (j.message || j.error || r.status) + '. Repetí la autorización (/auth/start).');
   return j;
 }
+// La autorización se guarda en KV, pero se recuerda en memoria: el plan gratuito de Cloudflare permite
+// 100.000 lecturas de KV por día y cada llamada hace decenas de consultas a Mercado Libre.
+let ML_TOK = null, ML_TOK_LEIDO = 0;
 async function saveTokens(env, t) {
-  await env.KV.put('tokens', JSON.stringify({ access_token: t.access_token, refresh_token: t.refresh_token, user_id: t.user_id, expires_at: Date.now() + (t.expires_in || 21600) * 1000 - 300000 }));
+  const tok = { access_token: t.access_token, refresh_token: t.refresh_token, user_id: t.user_id, expires_at: Date.now() + (t.expires_in || 21600) * 1000 - 300000 };
+  await env.KV.put('tokens', JSON.stringify(tok));
+  ML_TOK = tok; ML_TOK_LEIDO = Date.now();
+}
+async function leerTokens(env) {
+  // se relee de KV cada 10 minutos como mucho (por si otra instancia renovó el token)
+  if (ML_TOK && Date.now() - ML_TOK_LEIDO < 10 * 60 * 1000) return ML_TOK;
+  let raw = null;
+  try { raw = await env.KV.get('tokens'); }
+  catch (e) { if (ML_TOK) return ML_TOK; throw new ToolError('Cloudflare no deja leer el espacio de guardado (se alcanzó el límite diario de lecturas del plan gratuito). Se renueva a las 21 h de Argentina.'); }
+  if (!raw) throw new ToolError('La cuenta de Mercado Libre todavía no está autorizada. Abrí TU_URL/auth/start?k=… (paso 7 de la guía).');
+  ML_TOK = JSON.parse(raw); ML_TOK_LEIDO = Date.now();
+  return ML_TOK;
 }
 async function accessToken(env, force) {
-  const raw = await env.KV.get('tokens');
-  if (!raw) throw new ToolError('La cuenta de Mercado Libre todavía no está autorizada. Abrí TU_URL/auth/start?k=… (paso 7 de la guía).');
-  let t = JSON.parse(raw);
-  if (force || Date.now() >= t.expires_at) { await saveTokens(env, await mlToken(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token })); t = JSON.parse(await env.KV.get('tokens')); }
+  let t = await leerTokens(env);
+  if (force || Date.now() >= t.expires_at) { await saveTokens(env, await mlToken(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token })); t = ML_TOK; }
   return t;
 }
 async function mlGet(env, path, extra) {
@@ -252,10 +265,12 @@ function finPublicacion(it) {
   return { item: h.length ? h[0].valor : null, ruta: h.length ? h[0].ruta : null, porSku };
 }
 
+const LP_MEMO = new Map();
 async function costoFinanciacion(env, it, camp) {
   const key = `lp:${it.listing_type_id}|${it.category_id}|${camp.join(',')}`;
-  const hit = await env.KV.get(key);
-  if (hit) return JSON.parse(hit);
+  if (LP_MEMO.has(key)) return LP_MEMO.get(key);
+  let hit = null; try { hit = await env.KV.get(key); } catch (e) {}
+  if (hit) { const v = JSON.parse(hit); LP_MEMO.set(key, v); return v; }
   const q = new URLSearchParams({ price: String(it.price || 1000), listing_type_id: it.listing_type_id || '', category_id: it.category_id || '', currency_id: 'ARS' });
   if (camp.length) q.set('tags', camp.join(','));
   const r = await mlGet(env, '/sites/MLA/listing_prices?' + q.toString());
@@ -263,7 +278,8 @@ async function costoFinanciacion(env, it, camp) {
   const x = arr.find((e) => e && e.listing_type_id === it.listing_type_id) || arr[0] || {};
   const d = x.sale_fee_details || {};
   const out = { financiacion: typeof d.financing_add_on_fee === 'number' ? d.financing_add_on_fee : null, cargo_pct: typeof d.percentage_fee === 'number' ? d.percentage_fee : null };
-  await env.KV.put(key, JSON.stringify(out), { expirationTtl: 21600 });
+  LP_MEMO.set(key, out);
+  try { await env.KV.put(key, JSON.stringify(out), { expirationTtl: 21600 }); } catch (e) {}
   return out;
 }
 async function publicacionesML(env, args) {
