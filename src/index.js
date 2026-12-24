@@ -194,12 +194,12 @@ function itemSkus(it) {
   const out = new Set();
   const attrSku = (attrs) => { const a = (attrs || []).find((x) => x && x.id === 'SELLER_SKU'); return a && (a.value_name || (a.values && a.values[0] && a.values[0].name)); };
   // el SKU del vendedor es el atributo SELLER_SKU; seller_custom_field solo cuando no está
-  const a = attrSku(it.attributes);
-  if (a) out.add(String(a).trim()); else if (it.seller_custom_field) out.add(String(it.seller_custom_field).trim());
+  const a = attrSku(it.attributes); if (a) out.add(String(a).trim());
   for (const v of it.variations || []) {
     const b = attrSku(v.attributes);
     if (b) out.add(String(b).trim()); else if (v.seller_custom_field) out.add(String(v.seller_custom_field).trim());
   }
+  if (!out.size && it.seller_custom_field) out.add(String(it.seller_custom_field).trim());
   out.delete(''); return [...out];
 }
 function cuotasCampana(camp) { for (const c of camp || []) { const m = /^(\d+)x_campaign$/i.exec(c); if (m) return Number(m[1]); } return null; }
