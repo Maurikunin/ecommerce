@@ -1674,7 +1674,7 @@ function mlError(e) {
   if (code === 'needs_reauth') return `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`;
   if (code === 'selection_required') return `Tenés más de un conector llamado "${ML_SERVER}". Elegí cuál usar en el aviso de Claude y volvé a tocar el botón.`;
   if (code === 'not_in_manifest' || code === 'approval_required' || code === 'consent_required') return 'La página necesita tu permiso para usar el conector. Tocá "Traer ventas nuevas" y aceptá el aviso.';
-  if (code === 'blocked_by_policy') return 'La organización bloqueó este conector para tu cuenta.';
+  if (code === 'blocked_by_policy') return `Claude no deja usar esta herramienta del conector "${ML_SERVER}". Si es nueva, actualizá el conector (o quitalo y volvé a agregarlo) en claude.ai → Configuración → Conectores, revisá que la herramienta esté permitida y recargá el tablero.`;
   if (code === 'tool_error') { const r = e.result; const txt = r && r.content && r.content[0] && r.content[0].text; return 'Mercado Libre: ' + (txt || e.message || 'error del servidor'); }
   if (code === 'server_unavailable') return 'El servidor del conector no respondió. Probá de nuevo en un rato.';
   return 'No se pudieron traer las ventas (' + (e && (e.message || code) || 'error') + ').';
