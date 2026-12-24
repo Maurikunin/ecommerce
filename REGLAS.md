@@ -9,8 +9,8 @@
 ## Tipos de envío
 - **Mercado Envíos:** "Colecta de Mercado Envíos", "Mercado Envíos (sin detalle)".
 - **Envío a tu cuenta:** "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG", envío propio, vacío.
-- **EnvioPack:** "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack" y todo lo que termina en "(Urbano)".
-- **Retiro CD514:** "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet", "Punto de retiro", "pickup-point".
+- **EnvioPack:** "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todo lo que termina en "(Urbano)".
+- **Retiro CD514:** "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet", "pickup-point".
 - **Southpost:** queda aparte.
 - En el reporte de Mercado Libre, solo las filas hijas de un "Paquete de N productos" heredan envío y ubicación del paquete.
 
@@ -19,7 +19,7 @@
 - **"Abierto" con pago aprobado:** se cuenta, sin importar la antigüedad.
 - **Devolución en Pedidos:** entrega Returned, InReturn o ToBeReturned, o pago Refunded con entrega Done o InTransit.
 - **Devolución en Mercado Libre:** estado con devolución, devuelto, devolvieron, reembolso al comprador, reembolsamos o no entregad.
-- **Devolución en VTEX:** factura de devolución.
+- **Devolución en VTEX:** hoy no se registran en VTEX; falta definir cómo mostrarlas.
 - **Cancelada en Mercado Libre:** cancelad, cancelaste, paquete cancelado o no despaches.
 
 ## Sin duplicados

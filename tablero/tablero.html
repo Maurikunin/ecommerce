@@ -484,15 +484,15 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     <ul>
       <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
       <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
-      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En VTEX, factura de devolución o pedido cancelado después de facturado. En Tiendanube, pedido reembolsado o cancelado después de pagado y enviado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
+      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En Tienda Randers (VTEX) las devoluciones todavía no se registran, así que su % figura en 0. En Tiendanube, pedido reembolsado o cancelado después de pagado y enviado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
       <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
     </ul>
     <h3>Tipos de envío</h3>
     <ul>
       <li><b>Mercado Envíos:</b> incluye "Colecta de Mercado Envíos" y "Mercado Envíos (sin detalle)".</li>
       <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
-      <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack" y todos los puntos de retiro que terminan en "(Urbano)".</li>
-      <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet", "Punto de retiro" y "pickup-point".</li>
+      <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todos los puntos de retiro que terminan en "(Urbano)".</li>
+      <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet" y "pickup-point".</li>
     </ul>
     <h3>Números</h3>
     <ul>
@@ -539,10 +539,10 @@ const RENOMBRE_ENVIO = {
   'Sin forma de entrega': 'Envío a tu cuenta', 'Prioritario': 'Envío a tu cuenta', 'Sin dato de envío': 'Envío a tu cuenta'
 };
 // además, por nombre sin mayúsculas ni acentos
-const RENOMBRE_ENVIO_N = { 'envio a domicilio estandar': 'EnvioPack', 'retiro en sucursal urbano': 'EnvioPack', 'envio-pack': 'EnvioPack', 'enviopack': 'EnvioPack' };
+const RENOMBRE_ENVIO_N = { 'envio a domicilio estandar': 'EnvioPack', 'retiro en sucursal urbano': 'EnvioPack', 'punto de retiro': 'EnvioPack', 'envio-pack': 'EnvioPack', 'enviopack': 'EnvioPack' };
 const sinAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-// retiros propios en La Plata (locales, puntos de retiro): todos son Retiro CD514
-const ES_RETIRO = /^(retiro|punto de retiro|pickup|randers point|bebesit argentrade)/;
+// retiros propios en La Plata: todos son Retiro CD514
+const ES_RETIRO = /^(retiro|pickup|randers point|bebesit argentrade)/;
 // los puntos de retiro de Urbano ("CAPITAL (Urbano)", "Rosario (Urbano)"…) son EnvioPack
 const normEnvio = (e) => (e && (RENOMBRE_ENVIO[e] || RENOMBRE_ENVIO_N[sinAcento(e)] || (/\(\s*urbano\s*\)/i.test(e) ? 'EnvioPack' : null) || (ES_RETIRO.test(sinAcento(e)) ? 'Retiro CD514' : null))) || e || 'Envío a tu cuenta';
 const envKey = (l) => l.envio || 'Envío a tu cuenta';
