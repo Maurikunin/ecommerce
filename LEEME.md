@@ -157,3 +157,23 @@ De cada venta el servidor devuelve solo producto, SKU, cantidades, importes, est
 | "Falta VTEX_ACCOUNT" | Falta el paso 3: pasale el nombre de la cuenta a Claude. |
 | El tablero dice "Falta agregar el conector" | El conector en Claude tiene que llamarse exactamente `Ventas Randers`. |
 | Una publicación no trae el % de financiación | Pedile a Claude que use `diagnostico_publicacion` con ese MLA para ver dónde lo informa Mercado Libre. |
+
+## Pauta: Google Ads, Analytics y Meta
+
+Todo es de solo lectura. Las claves van únicamente como **Secreto** en Cloudflare.
+
+**Google (Ads + Analytics, una sola clave)**
+1. En console.cloud.google.com creá un proyecto y habilitá **Google Ads API** y **Google Analytics Data API**.
+2. En la página "Descripción general" de Google Ads API pedí acceso **Explorer** (el de prueba no lee cuentas reales).
+3. IAM y administración → Cuentas de servicio → Crear. En Claves → Agregar clave → JSON. Se descarga un archivo.
+4. En Google Ads → Administrador → Acceso y seguridad → **+**: agregá el email de la cuenta de servicio con **Solo lectura**.
+5. En Analytics → Administrar → Administración de accesos a la propiedad: agregá el mismo email como **Lector**, en cada propiedad.
+6. En Cloudflare, secreto `GOOGLE_SA_KEY` = contenido completo del archivo JSON.
+
+**Meta**
+1. En developers.facebook.com creá una app de tipo empresa, dentro del portfolio comercial de la cuenta publicitaria.
+2. Configuración del negocio → Usuarios del sistema → Agregar (rol Empleado). Asignale la app y la cuenta publicitaria (ver rendimiento).
+3. Generar token: elegí la app y solo el permiso `ads_read`.
+4. En Cloudflare, secreto `META_ACCESS_TOKEN` = el token.
+
+**Números de cuenta (no son secretos):** `GOOGLE_ADS_CUSTOMER_ID`, `GOOGLE_ADS_LOGIN_ID` (solo si hay cuenta administradora), `META_AD_ACCOUNT_ID` y `GA4_PROPIEDADES` ("Randers:123,Bebesit:456").

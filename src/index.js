@@ -13,6 +13,11 @@
 //   VTEX_ACCOUNT      nombre de la cuenta VTEX (lo que va antes de .myvtex.com)
 //   VTEX_APP_KEY      App Key de la clave de API de VTEX             (secreto)
 //   VTEX_APP_TOKEN    App Token de la clave de API de VTEX           (secreto)
+//   GOOGLE_SA_KEY     archivo JSON de la cuenta de servicio de Google (secreto): Google Ads y Analytics
+//   GOOGLE_ADS_CUSTOMER_ID / GOOGLE_ADS_LOGIN_ID   cuenta de Google Ads y, si hay, la cuenta administradora
+//   GA4_PROPIEDADES   propiedades de Analytics por marca, ej. "Randers:123456,Bebesit:654321"
+//   META_ACCESS_TOKEN token del usuario del sistema de Meta          (secreto)
+//   META_AD_ACCOUNT_ID cuenta publicitaria de Meta (solo números)
 //   MCP_KEY           clave larga al azar que va en la URL           (secreto)
 //   KV                espacio KV donde se guardan los tokens de Mercado Libre
 //
@@ -521,6 +526,105 @@ async function publicidadML(env, args) {
   } catch (e) { throw adsPermiso(e); }
 }
 
+// =====================================================================
+// Pauta fuera de Mercado Libre: Google Ads, Meta y Analytics (solo lectura)
+// =====================================================================
+const GADS_API = 'https://googleads.googleapis.com/v26';
+const META_API = 'https://graph.facebook.com/v27.0';
+const GA4_API = 'https://analyticsdata.googleapis.com/v1beta';
+const soloNum = (x) => String(x || '').replace(/\D/g, '');
+// una sola cuenta publicitaria para las dos marcas: se separan por el nombre de la campaña
+const marcaDe = (nombre) => { const b = /bebesit/i.test(nombre || ''), r = /randers/i.test(nombre || ''); return b && !r ? 'Bebesit' : r && !b ? 'Randers' : 'Sin marca'; };
+function kpiPauta({ impresiones, clics, inversion, conversiones, ingresos }) {
+  const n = (v) => Number(v) || 0; const i = n(impresiones), c = n(clics), g = n(inversion), k = n(conversiones), v = n(ingresos);
+  return { impresiones: i, clics: c, inversion: round2(g), conversiones: round2(k), ingresos: round2(v), ctr: i ? round2(c / i * 100) : null, cpc: c ? round2(g / c) : null, cpm: i ? round2(g / i * 1000) : null, cpa: k ? round2(g / k) : null, roas: g ? round2(v / g) : null };
+}
+const G_TOK = new Map();
+async function googleToken(env, scope) {
+  const m = G_TOK.get(scope); if (m && Date.now() < m.vence) return m.token;
+  if (!env.GOOGLE_SA_KEY) throw new ToolError('Falta conectar Google: cargá el secreto GOOGLE_SA_KEY en Cloudflare (LEEME, "Pauta").');
+  let k; try { k = JSON.parse(env.GOOGLE_SA_KEY); } catch (e) { k = null; }
+  if (!k || !k.client_email || !k.private_key) throw new ToolError('GOOGLE_SA_KEY no es válido: pegá el contenido completo del archivo JSON de la cuenta de servicio.');
+  const now = Math.floor(Date.now() / 1000), txt = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const cuerpo = txt({ alg: 'RS256', typ: 'JWT' }) + '.' + txt({ iss: k.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  let firma;
+  try {
+    const der = Uint8Array.from(atob(k.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+    firma = b64url(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(cuerpo))));
+  } catch (e) { throw new ToolError('GOOGLE_SA_KEY tiene la clave privada incompleta: volvé a pegar el archivo JSON entero.'); }
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: cuerpo + '.' + firma }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new ToolError('Google rechazó la cuenta de servicio: ' + (j.error_description || j.error || r.status));
+  G_TOK.set(scope, { token: j.access_token, vence: Date.now() + ((j.expires_in || 3600) - 120) * 1000 });
+  return j.access_token;
+}
+async function googlePost(env, scope, url, body, extra) {
+  const r = await fetch(url, { method: 'POST', headers: { authorization: 'Bearer ' + await googleToken(env, scope), 'content-type': 'application/json', ...(extra || {}) }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = (Array.isArray(j) ? j[0] : j).error || {}; const cod = [];
+    for (const d of e.details || []) for (const x of d.errors || []) cod.push(Object.values(x.errorCode || {}).join('/') + (x.message ? ': ' + x.message : ''));
+    throw new ToolError(`Google respondió ${r.status}: ${(cod.join(' | ') || e.message || 'sin detalle').slice(0, 400)}`);
+  }
+  return j;
+}
+async function googleAds(env, args) {
+  const desde = args && args.desde, hasta = (args && args.hasta) || desde; checkFechas(desde, hasta);
+  const cta = soloNum(env.GOOGLE_ADS_CUSTOMER_ID); if (!cta) throw new ToolError('Falta el número de cuenta de Google Ads (GOOGLE_ADS_CUSTOMER_ID).');
+  const dia = ((args && args.nivel) || 'dia') === 'dia';
+  const query = `SELECT ${dia ? 'segments.date, ' : ''}campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '${desde}' AND '${hasta}' AND metrics.impressions > 0 ORDER BY ${dia ? 'segments.date' : 'metrics.cost_micros DESC'}`;
+  const login = soloNum(env.GOOGLE_ADS_LOGIN_ID);
+  const r = await googlePost(env, 'https://www.googleapis.com/auth/adwords', `${GADS_API}/customers/${cta}/googleAds:search`, { query, ...(args && args.pagina ? { pageToken: String(args.pagina) } : {}) }, login ? { 'login-customer-id': login } : null);
+  let moneda = null;
+  const filas = (r.results || []).map((x) => {
+    const c = x.campaign || {}, m = x.metrics || {}; moneda = (x.customer && x.customer.currencyCode) || moneda;
+    return { ...(dia ? { fecha: x.segments && x.segments.date } : {}), campana_id: String(c.id || ''), campana: c.name || '', marca: marcaDe(c.name), tipo: c.advertisingChannelType || '', estado: c.status || '', ...kpiPauta({ impresiones: m.impressions, clics: m.clicks, inversion: (Number(m.costMicros) || 0) / 1e6, conversiones: m.conversions, ingresos: m.conversionsValue }) };
+  });
+  return { canal: 'Google Ads', desde, hasta, moneda, siguiente_pagina: r.nextPageToken || null, filas };
+}
+// Meta repite la misma compra con varios nombres: se toma uno solo, en este orden
+const META_COMPRA = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase'];
+const metaVal = (arr) => { for (const t of META_COMPRA) { const x = (arr || []).find((a) => a.action_type === t); if (x) return Number(x.value) || 0; } return 0; };
+async function metaAds(env, args) {
+  const desde = args && args.desde, hasta = (args && args.hasta) || desde; checkFechas(desde, hasta);
+  const cta = soloNum(env.META_AD_ACCOUNT_ID);
+  if (!env.META_ACCESS_TOKEN || !cta) throw new ToolError('Falta conectar Meta: META_ACCESS_TOKEN (secreto) y META_AD_ACCOUNT_ID (LEEME, "Pauta").');
+  const dia = ((args && args.nivel) || 'dia') === 'dia';
+  const q = new URLSearchParams({ level: 'campaign', time_range: JSON.stringify({ since: desde, until: hasta }), fields: 'campaign_id,campaign_name,account_currency,impressions,reach,clicks,inline_link_clicks,spend,actions,action_values', limit: '200' });
+  if (dia) q.set('time_increment', '1');
+  if (args && args.pagina) q.set('after', String(args.pagina));
+  const r = await fetch(`${META_API}/act_${cta}/insights?` + q.toString(), { headers: { authorization: 'Bearer ' + env.META_ACCESS_TOKEN } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new ToolError(`Meta respondió ${r.status}: ${String((j.error && j.error.message) || 'sin detalle').slice(0, 300)}`);
+  let moneda = null;
+  const filas = (j.data || []).map((x) => {
+    moneda = x.account_currency || moneda;
+    return { ...(dia ? { fecha: x.date_start } : {}), campana_id: x.campaign_id, campana: x.campaign_name || '', marca: marcaDe(x.campaign_name), alcance: Number(x.reach) || 0, clics_enlace: Number(x.inline_link_clicks) || 0, ...kpiPauta({ impresiones: x.impressions, clics: x.clicks, inversion: x.spend, conversiones: metaVal(x.actions), ingresos: metaVal(x.action_values) }) };
+  });
+  const pg = j.paging || {};
+  return { canal: 'Meta Ads', desde, hasta, moneda, siguiente_pagina: pg.next && pg.cursors ? pg.cursors.after : null, filas };
+}
+async function analytics(env, args) {
+  const desde = args && args.desde, hasta = (args && args.hasta) || desde; checkFechas(desde, hasta);
+  const props = String(env.GA4_PROPIEDADES || '').split(',').map((x) => x.split(':').map((y) => y.trim())).filter((x) => x.length === 2 && /^\d+$/.test(x[1]));
+  if (!props.length) throw new ToolError('Faltan las propiedades de Analytics (GA4_PROPIEDADES, por ejemplo "Randers:123456,Bebesit:654321").');
+  const p = props.find((x) => x[0].toLowerCase() === String((args && args.marca) || '').toLowerCase());
+  if (!p) throw new ToolError('Pasá "marca": ' + props.map((x) => x[0]).join(' o ') + '.');
+  const dims = ((args && args.nivel) || 'dia') === 'dia' ? ['date', 'sessionDefaultChannelGroup'] : ['sessionDefaultChannelGroup', 'sessionSourceMedium', 'sessionCampaignName'];
+  const mets = ['sessions', 'totalUsers', 'newUsers', 'engagedSessions', 'addToCarts', 'checkouts', 'transactions', 'purchaseRevenue'];
+  const nombres = { date: 'fecha', sessionDefaultChannelGroup: 'canal', sessionSourceMedium: 'fuente_medio', sessionCampaignName: 'campana', sessions: 'sesiones', totalUsers: 'usuarios', newUsers: 'usuarios_nuevos', engagedSessions: 'sesiones_con_interaccion', addToCarts: 'agregados_al_carrito', checkouts: 'inicios_de_compra', transactions: 'compras', purchaseRevenue: 'ingresos' };
+  const offset = Math.max(0, parseInt((args && args.offset) || 0, 10) || 0), limit = 1000;
+  const r = await googlePost(env, 'https://www.googleapis.com/auth/analytics.readonly', `${GA4_API}/properties/${p[1]}:runReport`, { dateRanges: [{ startDate: desde, endDate: hasta }], dimensions: dims.map((name) => ({ name })), metrics: mets.map((name) => ({ name })), limit: String(limit), offset: String(offset), orderBys: [dims[0] === 'date' ? { dimension: { dimensionName: 'date' } } : { metric: { metricName: 'sessions' }, desc: true }] });
+  const filas = (r.rows || []).map((x) => {
+    const o = {}; dims.forEach((d, i) => { const v = x.dimensionValues[i].value; o[nombres[d]] = d === 'date' ? v.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3') : v; });
+    mets.forEach((m, i) => { o[nombres[m]] = round2(Number(x.metricValues[i].value) || 0); });
+    o.conversion = o.sesiones ? round2(o.compras / o.sesiones * 100) : null; return o;
+  });
+  const total = r.rowCount || 0, next = offset + filas.length;
+  return { canal: 'Google Analytics', marca: p[0], desde, hasta, moneda: (r.metadata && r.metadata.currencyCode) || null, total, siguiente_offset: filas.length && next < total ? next : null, filas };
+}
+
 async function estado(env) {
   const out = { mercadolibre: null, vtex: null };
   try { const me = await mlGet(env, '/users/me'); out.mercadolibre = { conectado: true, usuario: me.nickname }; }
@@ -574,6 +678,24 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
   {
+    name: 'publicidad_google', title: 'Google Ads',
+    description: 'KPIs de Google Ads por campaña: impresiones, clics, inversión, conversiones, ingresos, CTR, CPC, CPA y ROAS, con la marca según el nombre de la campaña. "nivel": "dia" (cada campaña por día) o "campanas" (total del período). Si "siguiente_pagina" no es null, volvé a llamar con ese valor en "pagina".',
+    inputSchema: { type: 'object', properties: { nivel: { type: 'string', enum: ['dia', 'campanas'] }, ...RANGO, pagina: { type: 'string' } }, required: ['desde'] },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
+    name: 'publicidad_meta', title: 'Meta Ads (Facebook e Instagram)',
+    description: 'KPIs de Meta Ads por campaña: impresiones, alcance, clics, inversión, compras, ingresos, CTR, CPC, CPM, CPA y ROAS, con la marca según el nombre de la campaña. "nivel": "dia" (cada campaña por día) o "campanas" (total del período). Si "siguiente_pagina" no es null, volvé a llamar con ese valor en "pagina".',
+    inputSchema: { type: 'object', properties: { nivel: { type: 'string', enum: ['dia', 'campanas'] }, ...RANGO, pagina: { type: 'string' } }, required: ['desde'] },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
+    name: 'analitica_web', title: 'Google Analytics 4',
+    description: 'Tráfico y embudo de la tienda de una marca: sesiones, usuarios, carritos, inicios de compra, compras, ingresos y conversión. "nivel": "dia" (por día y canal) o "fuentes" (por canal, fuente/medio y campaña). Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
+    inputSchema: { type: 'object', properties: { marca: { type: 'string', enum: ['Randers', 'Bebesit'] }, nivel: { type: 'string', enum: ['dia', 'fuentes'] }, ...RANGO, offset: { type: 'integer', minimum: 0 } }, required: ['marca', 'desde'] },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
     name: 'estado_conexion', title: 'Estado de las conexiones',
     description: 'Dice si Mercado Libre y VTEX están conectados.',
     inputSchema: { type: 'object', properties: {} },
@@ -599,7 +721,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.3.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.4.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
@@ -612,6 +734,9 @@ async function handle(m, env, origin) {
         else if (name === 'publicaciones_mercadolibre') data = await publicacionesML(env, args);
         else if (name === 'diagnostico_publicacion') data = await diagnosticoML(env, args);
         else if (name === 'publicidad_mercadolibre') data = await publicidadML(env, args);
+        else if (name === 'publicidad_google') data = await googleAds(env, args);
+        else if (name === 'publicidad_meta') data = await metaAds(env, args);
+        else if (name === 'analitica_web') data = await analytics(env, args);
         else if (name === 'estado_conexion') data = await estado(env);
         else return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Herramienta desconocida: ' + name } };
         return ok({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
