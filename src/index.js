@@ -122,7 +122,8 @@ async function mlGet(env, path, extra) {
   const go = (t) => fetch(ML_API + path, { headers: { authorization: 'Bearer ' + t.access_token, accept: 'application/json', ...(extra || {}) } });
   let r = await go(await accessToken(env));
   if (r.status === 401) r = await go(await accessToken(env, true)); // token revocado antes de tiempo: un reintento
-  if (!r.ok) throw new ToolError(`Mercado Libre respondió ${r.status} en ${path.split('?')[0]}`);
+  if (!r.ok) { const e = new ToolError(`Mercado Libre respondió ${r.status} en ${path.split('?')[0]}`); e.status = r.status; throw e; }
+  if (r.status === 204) return {};
   return r.json();
 }
 
@@ -461,6 +462,65 @@ async function ventasTN(env, args, origin) {
 // =====================================================================
 // estado de las conexiones
 // =====================================================================
+// =====================================================================
+// Mercado Ads: Product Ads (solo lectura)
+// =====================================================================
+const ADS_PAGE = 50;
+const ADS_METRICAS = 'clicks,prints,ctr,cost,cpc,acos,roas,cvr,sov,direct_amount,indirect_amount,total_amount,direct_units_quantity,indirect_units_quantity,units_quantity,organic_units_quantity,organic_units_amount';
+const ADS_TIPOS = { PADS: 'Product Ads', BADS: 'Brand Ads', DISPLAY: 'Display' };
+let ADS_CTA = null;
+async function adsCuentas(env, tipo) {
+  try { const r = await mlGet(env, '/advertising/advertisers?product_id=' + tipo, { 'content-type': 'application/json', 'api-version': '1' }); return r.advertisers || []; }
+  catch (e) { if (e.status === 404) return []; throw e; } // 404 = ese producto no está habilitado en la cuenta
+}
+const adsPermiso = (e) => (e.status === 401 || e.status === 403) ? new ToolError('Mercado Libre no deja leer la publicidad: a la aplicación le falta el permiso de Publicidad. Activalo en "Mis aplicaciones" y volvé a autorizar la cuenta (/auth/start).') : e;
+function adsKpi(m) {
+  m = m || {}; const n = (k) => Number(m[k]) || 0;
+  const cost = n('cost'), clicks = n('clicks'), prints = n('prints'), ventas = n('total_amount'), unid = n('units_quantity');
+  // CTR, CPC, ACOS y ROAS se calculan de los totales, así dan igual en un día, una campaña o un período
+  return {
+    impresiones: prints, clics: clicks, inversion: round2(cost), ingresos_ads: round2(ventas), ingresos_directos: round2(n('direct_amount')), ingresos_indirectos: round2(n('indirect_amount')),
+    unidades_ads: unid, unidades_directas: n('direct_units_quantity'), unidades_indirectas: n('indirect_units_quantity'),
+    unidades_organicas: n('organic_units_quantity'), ingresos_organicos: round2(n('organic_units_amount')),
+    ctr: prints ? round2(clicks / prints * 100) : null, cpc: clicks ? round2(cost / clicks) : null,
+    acos: ventas ? round2(cost / ventas * 100) : null, roas: cost ? round2(ventas / cost) : null,
+    conversion_informada: m.cvr ?? null, sov_informado: m.sov ?? null
+  };
+}
+async function publicidadML(env, args) {
+  const nivel = (args && args.nivel) || 'dia';
+  if (!['cuentas', 'dia', 'campanas', 'anuncios'].includes(nivel)) throw new ToolError('"nivel" tiene que ser cuentas, dia, campanas o anuncios.');
+  try {
+    if (nivel === 'cuentas') {
+      const cuentas = [];
+      for (const t of Object.keys(ADS_TIPOS)) for (const a of await adsCuentas(env, t)) cuentas.push({ tipo: ADS_TIPOS[t], id: a.advertiser_id, sitio: a.site_id, nombre: a.advertiser_name || a.account_name || '' });
+      return { cuentas };
+    }
+    const desde = args && args.desde, hasta = (args && args.hasta) || desde;
+    checkFechas(desde, hasta);
+    if ((Date.parse(hasta) - Date.parse(desde)) / 86400000 >= 90) throw new ToolError('Mercado Ads informa hasta 90 días para atrás: pedí un rango más corto.');
+    if (!ADS_CTA) ADS_CTA = await adsCuentas(env, 'PADS');
+    const ctas = ADS_CTA.filter((a) => a.site_id === 'MLA'); if (!ctas.length) { ADS_CTA = null; throw new ToolError('Esta cuenta de Mercado Libre no tiene Product Ads habilitado (Mi perfil > Publicidad).'); }
+    const cuenta = args && args.cuenta ? ctas.find((a) => String(a.advertiser_id) === String(args.cuenta)) : ctas[0];
+    if (!cuenta) throw new ToolError('No encontré esa cuenta de publicidad.');
+    const offset = Math.max(0, parseInt((args && args.offset) || 0, 10) || 0);
+    const limit = nivel === 'dia' ? 100 : ADS_PAGE;
+    const q = new URLSearchParams({ limit: String(limit), offset: String(offset), date_from: desde, date_to: hasta, metrics: ADS_METRICAS });
+    if (nivel === 'dia') q.set('aggregation_type', 'DAILY');
+    const rec = nivel === 'anuncios' ? 'ads' : 'campaigns';
+    const r = await mlGet(env, `/advertising/${cuenta.site_id}/advertisers/${cuenta.advertiser_id}/product_ads/${rec}/search?` + q.toString(), { 'api-version': '2' });
+    const res = r.results || [];
+    const filas = res.map((x) => {
+      const k = adsKpi(x.metrics || x);
+      if (nivel === 'dia') return { fecha: String(x.date || '').slice(0, 10), ...k };
+      if (nivel === 'campanas') return { id: x.id, campana: x.name || '', estado: x.status || '', estrategia: x.strategy || '', presupuesto: x.budget ?? null, roas_objetivo: x.roas_target ?? null, ...k };
+      return { mla: String(x.item_id || x.id || '').toUpperCase(), titulo: x.title || '', campana_id: x.campaign_id ?? null, estado: x.status || '', ...k };
+    });
+    const total = (r.paging && r.paging.total) || filas.length, next = offset + res.length;
+    return { canal: 'Mercado Ads (Product Ads)', cuenta: cuenta.advertiser_id, cuentas: ctas.length, nivel, desde, hasta, total, siguiente_offset: res.length && next < total ? next : null, filas };
+  } catch (e) { throw adsPermiso(e); }
+}
+
 async function estado(env) {
   const out = { mercadolibre: null, vtex: null };
   try { const me = await mlGet(env, '/users/me'); out.mercadolibre = { conectado: true, usuario: me.nickname }; }
@@ -508,6 +568,12 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
   {
+    name: 'publicidad_mercadolibre', title: 'Publicidad de Mercado Libre (Mercado Ads)',
+    description: 'KPIs de Product Ads: impresiones, clics, inversión, ingresos por publicidad (directos e indirectos), unidades, CTR, CPC, ACOS y ROAS. "nivel": "dia" (total por día), "campanas", "anuncios" (por MLA) o "cuentas" (qué productos de publicidad tiene la cuenta). Hasta 90 días para atrás. Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
+    inputSchema: { type: 'object', properties: { nivel: { type: 'string', enum: ['dia', 'campanas', 'anuncios', 'cuentas'] }, ...RANGO, offset: { type: 'integer', minimum: 0 }, cuenta: { type: 'string', description: 'ID de la cuenta de publicidad, si hay más de una.' } } },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
     name: 'estado_conexion', title: 'Estado de las conexiones',
     description: 'Dice si Mercado Libre y VTEX están conectados.',
     inputSchema: { type: 'object', properties: {} },
@@ -533,7 +599,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.2.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.3.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
@@ -545,6 +611,7 @@ async function handle(m, env, origin) {
         else if (name === 'ventas_tiendanube') data = await ventasTN(env, args, origin);
         else if (name === 'publicaciones_mercadolibre') data = await publicacionesML(env, args);
         else if (name === 'diagnostico_publicacion') data = await diagnosticoML(env, args);
+        else if (name === 'publicidad_mercadolibre') data = await publicidadML(env, args);
         else if (name === 'estado_conexion') data = await estado(env);
         else return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Herramienta desconocida: ' + name } };
         return ok({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });

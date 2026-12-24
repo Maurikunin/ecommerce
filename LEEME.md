@@ -80,7 +80,7 @@ En developers.mercadolibre.com.ar → Mis aplicaciones → tu aplicación → Ed
 
 - **URI de redirect:** `TU_URL/auth/callback`, exacta y con `https`.
 - **Scopes:** lectura (`read`) y **acceso offline** (`offline_access`). Sin `offline_access` el permiso se vence a las 6 horas.
-- **Permisos o tópicos:** **ventas u órdenes**, **envíos** y **publicaciones / ítems**.
+- **Permisos o tópicos:** **ventas u órdenes**, **envíos**, **publicaciones / ítems** y **publicidad** (para los KPIs de Mercado Ads). Si agregás un permiso después de autorizar, repetí el paso 7.
 - **PKCE:** desactivado.
 
 Guardá los cambios.
