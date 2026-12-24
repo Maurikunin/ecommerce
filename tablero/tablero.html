@@ -237,6 +237,11 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
       <div class="txt"><b>Tienda Randers por API (VTEX)</b><span id="vt-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
       <button type="button" class="btn" id="b-vt" disabled>Traer pedidos nuevos</button>
     </div>
+    <div class="ml" id="tn-bar">
+      <div class="ic vt">TN</div>
+      <div class="txt"><b>Tienda Bebesit por API (Tiendanube)</b><span id="tn-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn" id="b-tn" disabled>Traer pedidos nuevos</button>
+    </div>
     <div class="ml" id="pub-bar">
       <div class="ic">%</div>
       <div class="txt"><b>Publicaciones y cuotas por API (Mercado Libre)</b><span id="pub-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
@@ -471,6 +476,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     <ul>
       <li><b>Mercado Libre:</b> solo del reporte "Ventas AR" y de la API de Mercado Libre. Las filas de Mercado Libre del Excel de Pedidos se ignoran.</li>
       <li><b>Tienda Randers:</b> de la API de VTEX en el período que esta cubre; antes, del Excel de Pedidos.</li>
+      <li><b>Tienda Bebesit:</b> de la API de Tiendanube en el período que esta cubre; antes, del Excel de Pedidos. Los pedidos que Tiendanube importa de Mercado Libre no se cuentan ahí (ya vienen por Mercado Libre).</li>
       <li><b>Los demás canales:</b> del Excel de Pedidos.</li>
       <li><b>Nombres de canal:</b> Vtex se muestra como "Tienda Randers" y Tienda Nube como "Tienda Bebesit".</li>
     </ul>
@@ -478,7 +484,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     <ul>
       <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
       <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
-      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En VTEX, factura de devolución o pedido cancelado después de facturado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
+      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En VTEX, factura de devolución o pedido cancelado después de facturado. En Tiendanube, pedido reembolsado o cancelado después de pagado y enviado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
       <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
     </ul>
     <h3>Tipos de envío</h3>
@@ -590,6 +596,7 @@ let state = {
   lineas: null, archivos: [], ejemplo: true, stamp: null, actualizado: null,
   pedidos: [], pedArchivos: [], pedStamp: null, pedActualizado: null, skuTit: {},
   vtex: [], vtSync: null, vtStamp: null,
+  tn: [], tnSync: null, tnStamp: null,
   pubs: {}, pubSync: null, pubStamp: null, cuotaMap: null,
   stock: {}, stockArchivo: '', stockActualizado: null, eventos: [], eventosCargados: false, proj: { h: 60, over: 120, under: 30 },
   cuota: 'todas', envioSel: null, canalSel: null, q: '', sort: null, dir: 1, desde: '', hasta: '', exclCanc: true
@@ -749,6 +756,38 @@ async function loadVtexDb(meta) {
   bumpData();
   return true;
 }
+// Tiendanube (Tienda Bebesit): pedidos traídos por API, en su propia colección
+const TN_CHUNK = 700;
+let tnChunks = 0; const tnSigs = [], tnStamps = [];
+const packT = (l) => [l.venta, l.n, okDate(l.fecha) ? l.fecha.toISOString() : null, l.estado, l.sku, l.titulo, l.unidades, Math.round(l.ingresos * 100) / 100, l.envio || '', l.prov || '', l.ciudad || '', l.cp ?? null, l.ext || ''];
+const unpackT = (a) => ({ venta: a[0], n: a[1], fecha: a[2] && okDate(new Date(a[2])) ? new Date(a[2]) : null, estado: a[3], sku: a[4], titulo: a[5], unidades: a[6], ingresos: a[7], envio: a[8], prov: a[9] || '', ciudad: a[10] || '', cp: a[11] ?? null, ext: a[12] || '' });
+async function saveTn() {
+  const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+  state.tnStamp = stamp;
+  if (!DB) return null;
+  try {
+    const packed = state.tn.map(packT); const n = Math.ceil(packed.length / TN_CHUNK);
+    const parts = Array.from({ length: n }, (_, i) => packed.slice(i * TN_CHUNK, (i + 1) * TN_CHUNK));
+    const sigs = parts.map((x) => JSON.stringify(x));
+    const stamps = Array.from({ length: n }, (_, i) => tnStamps[i] || stamp);
+    for (let i = 0; i < n; i++) if (sigs[i] !== tnSigs[i]) { await DB.doc('tn/c' + i).set({ filas: parts[i], stamp }); stamps[i] = stamp; tnSigs[i] = sigs[i]; tnStamps[i] = stamp; }
+    await DB.doc('estado/tn').set({ chunks: n, total: packed.length, stamp, stamps, sync: state.tnSync || null, actualizado: new Date().toISOString() });
+    for (let i = n; i < tnChunks; i++) await DB.doc('tn/c' + i).delete();
+    tnSigs.length = n; tnStamps.length = n; tnChunks = n;
+    return null;
+  } catch (e) { return (e && (e.message || e.code)) || 'error'; }
+}
+async function loadTnDb(meta) {
+  const n = meta.chunks || 0;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => DB.doc('tn/c' + i).get()));
+  const want = (i) => (meta.stamps && meta.stamps[i]) || meta.stamp;
+  if (snaps.some((x, i) => !x.exists || x.data().stamp !== want(i))) return false;
+  state.tn = snaps.flatMap((x) => x.data().filas.map(unpackT));
+  snaps.forEach((x, i) => { tnSigs[i] = JSON.stringify(x.data().filas); tnStamps[i] = want(i); }); tnSigs.length = n; tnStamps.length = n;
+  state.tnSync = meta.sync || null; state.tnStamp = meta.stamp; tnChunks = n;
+  bumpData();
+  return true;
+}
 const CUOTA_CHUNK = 3500;
 let cuotaChunks = 0;
 // devuelve null si guardó bien, o el motivo del error
@@ -785,6 +824,7 @@ async function clearSaved() {
     await DB.doc('config/cuotas').delete(); for (let i = 0; i < cuotaChunks; i++) await DB.doc('cuotas/c' + i).delete(); cuotaChunks = 0; metaChunks = 0;
     await DB.doc('estado/pedidos').delete(); for (let i = 0; i < pedChunks; i++) await DB.doc('pedidos/c' + i).delete(); await DB.doc('config/skutit').delete(); pedChunks = 0;
     await DB.doc('estado/vtex').delete(); for (let i = 0; i < vtChunks; i++) await DB.doc('vtex/c' + i).delete(); vtChunks = 0;
+    await DB.doc('estado/tn').delete(); for (let i = 0; i < tnChunks; i++) await DB.doc('tn/c' + i).delete(); tnChunks = 0;
     await DB.doc('estado/pubs').delete(); for (let i = 0; i < pubChunks; i++) await DB.doc('pubs/c' + i).delete(); pubChunks = 0;
   } catch (e) { saveMsg('No se pudieron borrar los datos guardados.', true); }
 }
@@ -820,6 +860,8 @@ async function boot() {
     if (pm.exists) await loadPedidosDb(pm.data());
     const vm = await DB.doc('estado/vtex').get();
     if (vm.exists) await loadVtexDb(vm.data());
+    const tm = await DB.doc('estado/tn').get();
+    if (tm.exists) await loadTnDb(tm.data());
     const pm2 = await DB.doc('estado/pubs').get();
     if (pm2.exists) await loadPubsDb(pm2.data());
     const cm = await DB.doc('config/cuotamap').get();
@@ -848,6 +890,11 @@ async function boot() {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
     const f = snap.data().filas; if (!Array.isArray(f)) return;
     state.cuotaMap = f.map((x) => [Number(x[0]), Number(x[1])]); render(); drawCmap();
+  }, () => {});
+  DB.doc('estado/tn').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const meta = snap.data(); if (meta.stamp === state.tnStamp) return;
+    try { if (await loadTnDb(meta)) render(); } catch (e) {}
   }, () => {});
   DB.doc('estado/vtex').onSnapshot(async (snap) => {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
@@ -1083,7 +1130,7 @@ document.getElementById('b-reset').addEventListener('click', async (ev) => {
   state.stamp = null; state.actualizado = null; state.sync = null; savedSigs.length = 0; savedStamps.length = 0;
   state.cuotas = {}; state.cuotaSkus = {}; state.cuotaStamp = null; state.cuotasArchivo = '';
   state.lineas = []; state.archivos = []; state.ejemplo = true; state.desde = ''; state.hasta = '';
-  state.pedidos = []; state.pedArchivos = []; state.skuTit = {}; pedSigs.length = 0; pedStamps.length = 0; state.vtex = []; state.vtSync = null; vtSigs.length = 0; vtStamps.length = 0; state.pubs = {}; state.pubSync = null; bumpData();
+  state.pedidos = []; state.pedArchivos = []; state.skuTit = {}; pedSigs.length = 0; pedStamps.length = 0; state.vtex = []; state.vtSync = null; vtSigs.length = 0; vtStamps.length = 0; state.tn = []; state.tnSync = null; tnSigs.length = 0; tnStamps.length = 0; state.pubs = {}; state.pubSync = null; bumpData();
   showAlert(''); render(); saveMsg(savedLabel());
 });
 document.getElementById('d-desde').addEventListener('change', (e) => { state.desde = e.target.value; render(); });
@@ -1122,8 +1169,17 @@ function unify() {
     const x = { venta: 'V' + v.venta, fecha: v.fecha, estado: v.estado, sku: v.sku, mla: null, titulo: state.skuTit[v.sku] || v.titulo || '', unidades: v.unidades, ingresos: v.ingresos, envio: normEnvio(v.envio || null), canal: 'Tienda Randers', prov: v.prov, ciudad: v.ciudad, cp: v.cp };
     if (v.estado === 'Devolución') devs.push(x); else { lines.push(x); info.vt++; }
   }
+  // Tienda Bebesit: en el período que cubre la API de Tiendanube, sale solo de ahí
+  const ts = state.tnSync, tnIni = ts && ts.desde0 ? new Date(ts.desde0 + 'T00:00:00') : null, tnFin = ts && ts.hasta ? new Date(ts.hasta + 'T23:59:59.999') : null;
+  info.tn = 0;
+  for (const v of state.tn) {
+    if (v.ext || v.estado === 'Cancelada' || v.estado === 'Pago pendiente') continue;
+    const x = { venta: 'T' + v.venta, fecha: v.fecha, estado: v.estado, sku: v.sku, mla: null, titulo: state.skuTit[v.sku] || v.titulo || '', unidades: v.unidades, ingresos: v.ingresos, envio: normEnvio(v.envio || null), canal: 'Tienda Bebesit', prov: v.prov, ciudad: v.ciudad, cp: v.cp };
+    if (v.estado === 'Devolución') devs.push(x); else { lines.push(x); info.tn++; }
+  }
   for (const p of state.pedidos) {
     if (p.canal === 'Mercado Libre' || !pedidoValido(p)) continue;
+    if (tnIni && p.fecha && p.fecha >= tnIni && p.fecha <= tnFin && canalLabel(p.canal) === 'Tienda Bebesit') { info.vtSkip++; continue; }
     if (vtIni && p.fecha && p.fecha >= vtIni && p.fecha <= vtFin && canalLabel(p.canal) === 'Tienda Randers') { info.vtSkip++; continue; }
     if (p.fecha && (!info.pmin || p.fecha < info.pmin)) info.pmin = p.fecha;
     if (p.fecha && (!info.pmax || p.fecha > info.pmax)) info.pmax = p.fecha;
@@ -1225,6 +1281,7 @@ function render() {
   st.replaceChildren(el('i', 'dot'), document.createTextNode(
     (state.ejemplo ? 'Mercado Libre: sin datos' : `Mercado Libre: ${fInt(UNI.info ? UNI.info.ml : 0)} líneas de sus reportes`) +
     (UNI.info && UNI.info.vt ? ` · Tienda Randers (VTEX): ${fInt(UNI.info.vt)} líneas` : '') +
+    (UNI.info && UNI.info.tn ? ` · Tienda Bebesit (Tiendanube): ${fInt(UNI.info.tn)} líneas` : '') +
     (state.pedidos.length ? ` · Otros canales (Pedidos): ${fInt(UNI.info ? UNI.info.ped : 0)} líneas${UNI.info && UNI.info.pmax ? ' hasta el ' + hm(UNI.info.pmax) : ''}` : '') +
     (D.min ? ` · del ${fmtIdx(dayIdx(D.min), true)} al ${fmtIdx(dayIdx(D.max), true)}` : '') + ` · ${fInt(D.ventas)} ventas`));
   const dd = document.getElementById('d-desde'), dh = document.getElementById('d-hasta');
@@ -1598,7 +1655,7 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () 
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 // ---------- sincronización con Mercado Libre (conector) ----------
-const ML_SERVER = 'Ventas Randers', ML_TOOL = 'ventas_mercadolibre', VT_TOOL = 'ventas_vtex';
+const ML_SERVER = 'Ventas Randers', ML_TOOL = 'ventas_mercadolibre', VT_TOOL = 'ventas_vtex', TN_TOOL = 'ventas_tiendanube';
 let MCP = null, mlBusy = false, MCP_READY = false;
 function mlMsg(txt, kind) { const s = document.getElementById('ml-msg'); s.textContent = txt; s.className = kind || ''; }
 const isoDay = (d) => iso(d);
@@ -1773,6 +1830,68 @@ async function syncVT() {
 }
 document.getElementById('b-vt').addEventListener('click', syncVT);
 
+// ---------- Tienda Bebesit (Tiendanube) por API ----------
+let tnBusy = false;
+function tnMsg(txt, kind) { const s = document.getElementById('tn-msg'); s.textContent = txt; s.className = kind || ''; }
+function tnLabel() {
+  const v = state.tnSync;
+  if (v && v.at) return `Última sincronización: ${fechaHora(v.at)}. Tienda Bebesit sale de Tiendanube desde el ${dm(v.desde0)} hasta el ${dm(v.hasta)}${v.hasta < isoDay(new Date()) ? ' (falta completar: tocá el botón para seguir)' : ''}.`;
+  return 'Conector listo. La primera vez trae el historial de Tienda Bebesit (puede tardar unos minutos) y desde ahí reemplaza al Excel de Pedidos para ese canal.';
+}
+function tnError(e) { return mlError(e).replace('Mercado Libre: ', 'Tiendanube: ').replace('No se pudieron traer las ventas', 'No se pudieron traer los pedidos'); }
+function tnInicio() {
+  // primera vez: desde el pedido más viejo de Tienda Bebesit que haya cargado (máximo 2 años, límite que usamos)
+  const hoy = new Date(); const tope = addDays(hoy, -720);
+  const fs = state.pedidos.filter((p) => canalLabel(p.canal) === 'Tienda Bebesit' && okDate(p.fecha)).map((p) => p.fecha);
+  const h = new Date(((state.sync && state.sync.desde0) || HIST_DESDE) + 'T12:00:00');
+  let d = fs.length ? (d3.min(fs) < h ? d3.min(fs) : h) : h;
+  if (d < tope) d = tope;
+  return isoDay(d);
+}
+async function syncTN() {
+  if (!MCP || tnBusy) return;
+  tnBusy = true; const btn = document.getElementById('b-tn'); btn.disabled = true;
+  const hoy = isoDay(new Date());
+  const prim = !(state.tnSync && state.tnSync.desde0);
+  const desde0 = prim ? tnInicio() : state.tnSync.desde0;
+  // después de la primera vez se revisan los últimos 60 días, para tomar cancelaciones y devoluciones
+  let desde = prim ? desde0 : (state.tnSync.hasta < isoDay(addDays(new Date(), -60)) ? state.tnSync.hasta : isoDay(addDays(new Date(), -60)));
+  if (desde < desde0) desde = desde0;
+  let add = 0, upd = 0, traidos = 0;
+  try {
+    const idx = new Map(state.tn.map((l, i) => [l.venta + '|' + l.sku + '|' + l.n, i]));
+    let ini = new Date(desde + 'T12:00:00');
+    while (isoDay(ini) <= hoy) {
+      const fin = addDays(ini, 14); const a = isoDay(ini), b = isoDay(fin) > hoy ? hoy : isoDay(fin);
+      let pagina = 1;
+      while (pagina) {
+        tnMsg(`Trayendo pedidos del ${dm(a)} al ${dm(b)}${pagina > 1 ? ` (página ${pagina})` : ''}… ${fInt(traidos)} pedidos hasta ahora.`);
+        const res = await callML({ desde: a, hasta: b, pagina }, TN_TOOL);
+        const p = res && res.payload;
+        if (!p || !Array.isArray(p.lineas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene pedidos.' };
+        traidos += p.ordenes || 0;
+        for (const l of p.lineas) {
+          const f = new Date(l.fecha);
+          const v = { venta: String(l.venta), n: Number(l.n) || 1, fecha: okDate(f) ? f : null, estado: String(l.estado || ''), sku: String(l.sku || 'sin SKU'), titulo: String(l.titulo || ''), unidades: Number(l.unidades) || 1, ingresos: Number(l.ingresos) || 0, envio: String(l.envio || ''), prov: String(l.provincia || ''), ciudad: String(l.localidad || ''), cp: cpNum(l.cp), ext: String(l.marketplace_externo || '') };
+          const k = v.venta + '|' + v.sku + '|' + v.n;
+          if (idx.has(k)) { const i = idx.get(k); const o = state.tn[i]; if (!v.prov && o.prov) { v.prov = o.prov; v.ciudad = o.ciudad; v.cp = o.cp; } if (JSON.stringify(packT(o)) !== JSON.stringify(packT(v))) { state.tn[i] = v; upd++; } }
+          else { idx.set(k, state.tn.length); state.tn.push(v); add++; }
+        }
+        pagina = p.siguiente_pagina || null;
+      }
+      // avance guardado por tramo: si se corta, la próxima vez sigue desde acá
+      if (prim || b > state.tnSync.hasta) state.tnSync = { desde0, hasta: b, at: new Date().toISOString() };
+      else state.tnSync = { ...state.tnSync, at: new Date().toISOString() };
+      bumpData(); render();
+      const err = await saveTn(); if (err) throw { message: 'no se pudo guardar: ' + err };
+      ini = addDays(fin, 1);
+    }
+    tnMsg(`${tnLabel()} ${add ? fInt(add) + ' líneas nuevas' : 'Sin pedidos nuevos'}${upd ? ', ' + fInt(upd) + ' actualizadas' : ''}.`, 'ok');
+  } catch (e) { tnMsg(tnError(e) + (state.tnSync && state.tnSync.hasta ? ` Lo traído hasta el ${dm(state.tnSync.hasta)} quedó guardado.` : ''), 'bad'); }
+  finally { tnBusy = false; btn.disabled = false; }
+}
+document.getElementById('b-tn').addEventListener('click', syncTN);
+
 // ---------- publicaciones y cuotas por API ----------
 const PUB_TOOL = 'publicaciones_mercadolibre';
 let pubBusy = false;
@@ -1791,12 +1910,15 @@ function fuentesResumen() {
   const mm = document.getElementById('ml-msg'), vm = document.getElementById('vt-msg');
   if (MCP_READY && !mlBusy && mm && /^Conector listo/.test(mm.textContent)) mlMsg(mlLabel());
   if (MCP_READY && !vtBusy && vm && /^Conector listo/.test(vm.textContent)) vtMsg(vtLabel());
+  const tmm = document.getElementById('tn-msg');
+  if (MCP_READY && !tnBusy && tmm && /^Conector listo/.test(tmm.textContent)) tnMsg(tnLabel());
   const r = document.getElementById('fuentes-res'); if (!r) return;
   const ult = (arr) => { const f = arr.filter(okDate); return f.length ? fmtIdx(dayIdx(d3.max(f)), true) : null; };
   const p = [];
   const ml = ult(state.ejemplo ? [] : state.lineas.map((l) => l.fecha)); p.push('Mercado Libre: ' + (ml ? 'hasta el ' + ml : 'sin datos'));
   const pe = ult(state.pedidos.map((x) => x.fecha)); p.push('Pedidos: ' + (pe ? 'hasta el ' + pe : 'sin datos'));
   p.push('Tienda Randers por API: ' + (state.vtSync && state.vtSync.hasta ? 'hasta el ' + state.vtSync.hasta.split('-').reverse().slice(0, 2).join('/') : 'sin conectar'));
+  p.push('Tienda Bebesit por API: ' + (state.tnSync && state.tnSync.hasta ? 'hasta el ' + state.tnSync.hasta.split('-').reverse().slice(0, 2).join('/') : 'sin conectar'));
   const np = Object.keys(state.pubs).length;
   p.push('Cuotas: ' + (np ? `API (${fInt(np)} publicaciones)` : state.cuotasArchivo ? 'archivo' : 'sin datos'));
   p.push('Stock: ' + (state.stockActualizado ? fechaHora(state.stockActualizado).split(' ')[0] : 'sin cargar'));
@@ -1873,19 +1995,21 @@ document.getElementById('b-cmap-save').addEventListener('click', async () => {
 });
 async function bootML(dbReady) {
   try { MCP = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { MCP = null; }
-  const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt');
-  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
+  const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt'), bt = document.getElementById('b-tn');
+  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); tnMsg('Esta vista no puede usar conectores.'); bt.hidden = true; pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
   btn.disabled = false; bv.disabled = false;
   let info = null;
   try { info = await MCP.listTools(ML_SERVER); } catch (e) { info = null; }
   const srv = info && info.servers && info.servers.find((s) => s.server === ML_SERVER);
-  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
-  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
   mlMsg(mlLabel());
   MCP_READY = true; const bp = document.getElementById('b-pub');
   const hasPub = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === PUB_TOOL);
   if (!hasPub) { pubMsg(`El conector "${ML_SERVER}" no tiene la herramienta de publicaciones: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bp.disabled = true; } else { bp.disabled = false; pubResumen(); }
   const hasVt = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === VT_TOOL);
+  const hasTn = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === TN_TOOL);
+  if (!hasTn) { tnMsg(`El conector "${ML_SERVER}" todavía no tiene Tiendanube: hay que actualizar la lista de herramientas del conector en Claude (Configuración → Conectores).`, 'bad'); bt.disabled = true; } else { bt.disabled = false; tnMsg(tnLabel()); }
   if (!hasVt) { vtMsg(`El conector "${ML_SERVER}" no tiene la herramienta de VTEX: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bv.disabled = true; } else vtMsg(vtLabel());
   await dbReady;
   let perm = 'prompt';
@@ -1896,7 +2020,9 @@ async function bootML(dbReady) {
   const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
   const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
   if (perm === 'granted' && hasPub && !pfresh) await syncPubs();
-  if (perm === 'granted' && hasVt && state.vtSync && !vfresh) syncVT();
+  const tfresh = state.tnSync && state.tnSync.at && state.tnSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.tnSync.at).getTime() < 30 * 60 * 1000);
+  if (perm === 'granted' && hasVt && state.vtSync && !vfresh) await syncVT();
+  if (perm === 'granted' && hasTn && state.tnSync && !tfresh) syncTN();
 }
 
 function setQuery(v, from) {

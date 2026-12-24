@@ -103,6 +103,16 @@ En claude.ai → **Configuración → Conectores → Agregar conector personaliz
 - **URL:** `TU_URL/mcp/TU_MCP_KEY`
 - Dejá vacíos los campos de OAuth.
 
+## 8 bis. Tiendanube (Tienda Bebesit)
+
+1. **Crear la aplicación a medida:** en el admin de Tiendanube, entrá a **Aplicaciones a medida → Crear aplicación a medida**.
+   - Nombre: `Tablero de ventas`.
+   - En **Perfiles de acceso**, marcá solo **Pedidos**.
+   - Guardá.
+2. **Copiar el token:** abrí el token, tocá **Revelar** y después **Copiar**. Se ve una sola vez.
+3. **Cargarlo en Cloudflare:** en el Worker **ecommerce**, andá a **Configuración → Variables y secretos** y agregá `TN_ACCESS_TOKEN` con **Tipo: Secreto**. Después tocá **Implementar**.
+4. **ID de la tienda:** ya está cargado en `wrangler.toml` (`TN_STORE_ID`).
+
 ## 9. Usarlo en el tablero
 
 1. Abrí el **Tablero de ventas**. En **Fuentes de datos** vas a ver tres botones: **Traer ventas nuevas** (Mercado Libre), **Traer pedidos nuevos** (Tienda Randers) y **Actualizar publicaciones** (MLA, SKU y cuotas).
