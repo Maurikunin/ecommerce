@@ -141,11 +141,16 @@ function mlGeo(s) {
 }
 // estado con las mismas palabras clave del reporte, para que el tablero detecte cancelaciones y devoluciones
 function mlEstado(o, s) {
-  if (o.status === 'cancelled' || o.status === 'invalid') return 'Cancelada';
   const pagos = o.payments || [];
-  if (pagos.length && pagos.every((p) => p.status === 'refunded' || p.status === 'charged_back')) return 'Devolución con reembolso al comprador';
+  const reembolsada = pagos.length && pagos.every((p) => p.status === 'refunded' || p.status === 'charged_back');
   const st = s && s.status, sub = (s && s.substatus) || '';
-  if (st === 'not_delivered' || /returned|return/.test(sub)) return 'No entregado';
+  const hist = (s && s.status_history) || {};
+  const entregada = st === 'delivered' || !!hist.date_delivered || /returned|return/.test(sub);
+  // una venta que llegó al comprador y después se canceló o reembolsó es una devolución, no una cancelación
+  if ((o.status === 'cancelled' || o.status === 'invalid' || reembolsada) && entregada) return 'Devolución con reembolso al comprador';
+  if (o.status === 'cancelled' || o.status === 'invalid') return 'Cancelada';
+  if (reembolsada) return 'Devolución con reembolso al comprador';
+  if (st === 'not_delivered' || /returned|return/.test(sub)) return 'No entregado (devuelto al vendedor)';
   if (o.status === 'partially_refunded') return 'Reembolso parcial';
   if (st === 'delivered') return 'Entregado';
   if (st === 'shipped') return 'En camino';
@@ -332,6 +337,8 @@ const VTEX_PEND = new Set(['order-created', 'order-completed', 'on-order-complet
 function vtexEstado(o) {
   const pk = (o.packageAttachment && o.packageAttachment.packages) || [];
   if (pk.some((p) => p && String(p.type || '').toLowerCase() === 'input')) return 'Devolución';
+  // cancelado después de facturado: se devolvió
+  if (VTEX_CANC.has(o.status) && pk.some((p) => p && String(p.type || 'output').toLowerCase() === 'output' && p.invoiceNumber)) return 'Devolución';
   if (VTEX_CANC.has(o.status)) return 'Cancelada';
   if (VTEX_PEND.has(o.status)) return 'Pago pendiente';
   if (o.status === 'invoiced') return 'Facturado';
