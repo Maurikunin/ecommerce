@@ -52,3 +52,8 @@
 ## Privacidad
 - **Ubicación:** solo provincia, localidad y código postal.
 - **Nunca se guardan:** nombres, emails, teléfonos, documentos ni calles.
+
+## Correo por canal cuando el Excel viene vacío
+- ICBC Store: EnvioPack.
+- Tienda BNA y Banco Comafi: Southpost.
+- La ubicación que falta se completa con los reportes de EnvíoPack, cruzando por Id Venta del Canal (solo provincia y zona; nunca nombre, teléfono ni calle).

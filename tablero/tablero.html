@@ -1144,11 +1144,13 @@ document.getElementById('x-canc').addEventListener('change', (e) => { state.excl
 
 // ---------- cálculo ----------
 // Une Pedidos (todos los canales) con el reporte de Mercado Libre (MLA, envío). Si no hay Pedidos, usa solo Mercado Libre.
+// correo de cada canal cuando el Excel viene sin medio de envío
+const ENVIO_CANAL = { 'Tienda BNA': 'Southpost', 'Banco Comafi': 'Southpost', 'ICBC Store': 'EnvioPack' };
 function envioPedido(p) {
   if (p.dep === 'MercadoEnvios Full') return 'Mercado Envíos Full';
   if (p.medio === 'Flex') return 'Mercado Envíos Flex';
   if (p.medio === 'MercadoEnvios') return 'Mercado Envíos (sin detalle)';
-  if (!p.medio && p.canal === 'Tienda BNA') return 'Southpost'; // BNA despacha por Southpost aunque el Excel venga vacío
+  if (!p.medio && ENVIO_CANAL[p.canal]) return ENVIO_CANAL[p.canal];
   return p.medio || 'Sin dato de envío';
 }
 let UNI = { ver: -1, lines: [], info: null, devs: [] };
