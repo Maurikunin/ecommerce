@@ -1,5 +1,7 @@
 name = "ecommerce"
 workers_dev = true
+# conserva las variables cargadas a mano en el panel de Cloudflare al publicar desde GitHub
+keep_vars = true
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 
