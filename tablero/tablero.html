@@ -584,12 +584,14 @@ const ZONAS = {
 };
 const cpNum = (v) => { const m = String(v ?? '').match(/(\d{4})/); return m ? +m[1] : null; };
 // devuelve { prov, zona, principal }
-function zonaDe(provTxt, cp) {
+function zonaDe(provTxt, cp, ciudad) {
   let prov = provNorm(provTxt);
   if (cp != null && cp >= 1000 && cp <= 1499 && (!prov || prov === 'Buenos Aires')) prov = 'CABA';
   if (!prov) return { prov: 'Sin dato', zona: 'Sin dato de ubicación', principal: null };
   if (prov === 'CABA') return { prov, zona: 'CABA', principal: true };
   for (const [a, b, nombre] of (ZONAS[prov] || [])) if (cp != null && cp >= a && cp <= b) return { prov, zona: nombre, principal: true };
+  // sin código postal (EnvíoPack): vale si la localidad es el nombre de una de las zonas principales
+  if (cp == null && ciudad) for (const [, , nombre] of (ZONAS[prov] || [])) if (nombre === ciudad) return { prov, zona: nombre, principal: true };
   return { prov, zona: cp == null ? `${prov} (sin código postal)` : `Interior de ${prov}`, principal: cp == null ? null : false };
 }
 
@@ -1048,7 +1050,7 @@ async function onPedidos(wb, name) {
       if (idx.has(k)) { borrar.add(idx.get(k)); quitados++; }
       return;
     }
-    if (idx.has(k)) { const i = idx.get(k); const o = state.pedidos[i]; if (o.estado !== p.estado || o.cant !== p.cant || Math.abs(o.monto - p.monto) > 0.01 || o.medio !== p.medio || (!o.prov && p.prov)) { state.pedidos[i] = p.prov ? p : { ...p, prov: o.prov, ciudad: o.ciudad, cp: o.cp }; upd++; if (!o.prov && p.prov) geoUpd++; } }
+    if (idx.has(k)) { const i = idx.get(k); const o = state.pedidos[i]; if (o.estado !== p.estado || o.cant !== p.cant || Math.abs(o.monto - p.monto) > 0.01 || o.medio !== p.medio || (!o.prov && p.prov) || (o.cp == null && p.prov && p.cp != null)) { state.pedidos[i] = p.prov ? p : { ...p, prov: o.prov, ciudad: o.ciudad, cp: o.cp }; upd++; if (!o.prov && p.prov) geoUpd++; } }
     else { idx.set(k, state.pedidos.length); state.pedidos.push(p); add++; }
   });
   if (borrar.size) state.pedidos = state.pedidos.filter((_, i) => !borrar.has(i));
@@ -1486,7 +1488,7 @@ const locBonita = (s) => { s = String(s || '').replace(/\s+/g, ' ').trim(); retu
 function aggGeo(L) {
   const P = new Map(); let tot = 0;
   for (const l of L) {
-    const z = zonaDe(l.prov, l.cp);
+    const z = zonaDe(l.prov, l.cp, l.ciudad);
     let p = P.get(z.prov); if (!p) { p = { prov: z.prov, ventas: new Set(), unidades: 0, ingresos: 0, priIng: 0, zonas: new Map() }; P.set(z.prov, p); }
     let s = p.zonas.get(z.zona); if (!s) { s = { zona: z.zona, principal: z.principal, ventas: new Set(), unidades: 0, ingresos: 0, locs: new Map() }; p.zonas.set(z.zona, s); }
     const lk = locKey(l.ciudad) || '—';
@@ -1503,9 +1505,9 @@ function drawGeo(L) {
   const tot = d3.sum(G, (p) => p.ingresos) || 1;
   const sum = (f) => d3.sum(G, (p) => d3.sum(p.zonas.filter(f), (z) => z.ingresos));
   const amba = sum((z) => z.zona === 'CABA' || z.zona === 'Gran Buenos Aires');
-  const pri = sum((z) => z.principal === true), inter = sum((z) => z.principal === false), sd = sum((z) => z.principal === null);
+  const pri = sum((z) => z.principal === true), inter = sum((z) => z.principal === false), sd = d3.sum(G.filter((p) => p.prov === 'Sin dato'), (p) => p.ingresos), sc = sum((z) => z.principal === null) - sd;
   const box = (v, lab) => { const d = el('div', 'gs'); d.append(el('b', '', fPct(v / tot)), el('span', '', lab)); return d; };
-  document.getElementById('geo-sum').replaceChildren(box(amba, 'CABA + Gran Buenos Aires'), box(pri, 'Ciudades principales (incluye AMBA)'), box(inter, 'Interior de las provincias'), box(sd, 'Sin dato de ubicación'));
+  document.getElementById('geo-sum').replaceChildren(box(amba, 'CABA + Gran Buenos Aires'), box(pri, 'Ciudades principales (incluye AMBA)'), box(inter, 'Interior de las provincias'), box(sc, 'Solo provincia, sin localidad'), box(sd, 'Sin dato de ubicación'));
   const sdL = L.filter((l) => !l.prov && l.cp == null), sdN = document.getElementById('geo-sd');
   if (sdL.length) {
     const ped = sdL.filter((l) => l.canal !== 'Mercado Libre');
@@ -1513,7 +1515,7 @@ function drawGeo(L) {
     const desde = conGeo.length ? d3.min(conGeo, (l) => l.fecha) : null;
     const viejas = desde ? ped.filter((l) => okDate(l.fecha) && l.fecha < desde).length : ped.length;
     const porCanal = d3.rollups(sdL, (v) => v.length, (l) => l.canal || '—').sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${fInt(n)}`).join(' · ');
-    sdN.textContent = `Sin ubicación: ${fInt(sdL.length)} líneas (${porCanal}).` + (ped.length ? ` En los otros canales, el Excel de Pedidos trae vacías la dirección, provincia y código postal${desde ? ` de los pedidos anteriores al ${desde.toLocaleDateString('es-AR')}` : ''} (${fInt(viejas)} de estas líneas). Si volvés a subir un Excel de Pedidos que sí la trae, se completa sola.` : '');
+    sdN.textContent = `Sin ubicación: ${fInt(sdL.length)} líneas (${porCanal}).` + (ped.length ? ` En los otros canales, el Excel de Pedidos trae vacía la ubicación y tampoco se encontró el envío en los reportes de EnvíoPack. Si volvés a subir un Excel de Pedidos que sí la trae, se completa sola.` : '');
     sdN.hidden = false;
   } else sdN.hidden = true;
   const tb = document.getElementById('t-geo');
