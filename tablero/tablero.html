@@ -1603,7 +1603,11 @@ function mlMsg(txt, kind) { const s = document.getElementById('ml-msg'); s.textC
 const isoDay = (d) => iso(d);
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 function mlLabel() {
-  if (state.sync && state.sync.at) return `Última sincronización: ${fechaHora(state.sync.at)} (ventas hasta el ${state.sync.hasta.split('-').reverse().slice(0, 2).join('/')}).`;
+  if (state.sync && state.sync.at && state.sync.hasta) {
+    const falta = state.sync.hasta < isoAdd(isoDay(new Date()), -1);
+    return `Última sincronización: ${fechaHora(state.sync.at)}. Mercado Libre por API${state.sync.desde0 ? ' desde el ' + dm(state.sync.desde0) : ''} hasta el ${dm(state.sync.hasta)}${falta ? ' (carga a medias: tocá el botón para seguir)' : ''}.`;
+  }
+  if (state.sync && state.sync.desde0 && !state.sync.hasta) return `Conector listo. Tocá "Traer ventas nuevas" para traer todas las ventas desde el ${dm(state.sync.desde0)}: son varios miles de órdenes y tarda alrededor de una hora; si se corta, sigue desde donde quedó.`;
   return 'Conector listo. Tocá "Traer ventas nuevas" para sumar las ventas desde el último reporte.';
 }
 function mlError(e) {
@@ -1636,47 +1640,65 @@ async function callML(input, tool) {
     }
   }
 }
+// Mercado Libre por API: se trae día por día (3 días a la vez) y se guarda cada 15 días, así una carga
+// grande se puede cortar y sigue desde donde quedó la próxima vez que se abre el tablero.
+const HIST_DESDE = '2025-12-01';
+const dm = (d) => d.split('-').reverse().join('/');
+const isoAdd = (d, n) => isoDay(addDays(new Date(d + 'T12:00:00'), n));
+async function traerDiaML(dia) {
+  const out = []; let offset = 0;
+  while (offset !== null) {
+    const res = await callML({ desde: dia, hasta: dia, offset });
+    const p = res && res.payload;
+    if (!p || !Array.isArray(p.lineas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene ventas.' };
+    out.push(...p.lineas); offset = p.siguiente_offset ?? null;
+  }
+  return out;
+}
+function mergeML(base, idx, traidas, cont) {
+  for (const l0 of traidas) {
+    if (!l0 || !l0.mla || !/^MLA\d+/i.test(l0.mla)) continue;
+    const f = new Date(l0.fecha);
+    const l = { venta: String(l0.venta), fecha: okDate(f) ? f : null, estado: String(l0.estado || ''), sku: String(l0.sku || 'sin SKU'), mla: String(l0.mla).toUpperCase(), titulo: String(l0.titulo || ''), unidades: Number(l0.unidades) || 1, ingresos: Number(l0.ingresos) || 0, envio: normEnvio(String(l0.envio || '') || null), prov: String(l0.provincia || ''), ciudad: String(l0.localidad || ''), cp: cpNum(l0.cp) };
+    const k = l.venta + '|' + l.sku + '|' + l.mla;
+    if (idx.has(k)) {
+      const i = idx.get(k); const o = base[i];
+      if (!l.prov && o.prov) { l.prov = o.prov; l.ciudad = o.ciudad; l.cp = o.cp; }
+      if (o.estado !== l.estado || o.envio !== l.envio || o.unidades !== l.unidades || Math.abs(o.ingresos - l.ingresos) > 0.01 || o.prov !== l.prov) { base[i] = l; cont.upd++; }
+    } else { idx.set(k, base.length); base.push(l); cont.add++; }
+  }
+}
 async function syncML() {
   if (!MCP || mlBusy) return;
   mlBusy = true; const btn = document.getElementById('b-ml'); btn.disabled = true;
-  const { desde, hasta } = syncRange();
+  const hoy = isoDay(new Date()); const s0 = state.sync || {};
+  // desde dónde: si hay una carga a medias o al día, 2 días antes de lo último traído; si es la primera vez, desde HIST_DESDE
+  const desde0 = s0.desde0 || (s0.hasta ? null : HIST_DESDE);
+  let desde = s0.hasta ? isoAdd(s0.hasta, -2) : (desde0 || syncRange().desde);
+  if (desde0 && desde < desde0) desde = desde0;
+  if (desde > hoy) desde = hoy;
+  const dias = []; for (let d = desde; d <= hoy; d = isoAdd(d, 1)) dias.push(d);
+  const cont = { add: 0, upd: 0 };
   try {
-    let offset = 0, total = null, traidas = [];
-    mlMsg(`Trayendo ventas del ${desde.split('-').reverse().join('/')} al ${hasta.split('-').reverse().join('/')}…`);
-    while (offset !== null) {
-      const res = await callML({ desde, hasta, offset });
-      const p = res && res.payload;
-      if (!p || !Array.isArray(p.lineas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene ventas.' };
-      traidas = traidas.concat(p.lineas); total = p.total;
-      offset = p.siguiente_offset ?? null;
-      mlMsg(`Trayendo ventas… ${fInt(Math.min(offset ?? total, total))} de ${fInt(total)} órdenes`);
-    }
-    const nuevas = traidas.filter((l) => l && l.mla && /^MLA\d+/i.test(l.mla)).map((l) => {
-      const f = new Date(l.fecha);
-      return { venta: String(l.venta), fecha: okDate(f) ? f : null, estado: String(l.estado || ''), sku: String(l.sku || 'sin SKU'), mla: String(l.mla).toUpperCase(), titulo: String(l.titulo || ''), unidades: Number(l.unidades) || 1, ingresos: Number(l.ingresos) || 0, envio: normEnvio(String(l.envio || '') || null), prov: String(l.provincia || ''), ciudad: String(l.localidad || ''), cp: cpNum(l.cp) };
-    });
-    if (state.ejemplo) state.archivos = [];
-    const base = state.ejemplo ? [] : state.lineas.slice();
-    const idx = new Map(base.map((l, i) => [l.venta + '|' + l.sku + '|' + l.mla, i]));
-    let add = 0, upd = 0;
-    nuevas.forEach((l) => {
-      const k = l.venta + '|' + l.sku + '|' + l.mla;
-      if (idx.has(k)) {
-        // el reporte de Mercado Libre trae más detalle (estado y envío): la API solo lo pisa si la venta se canceló o se devolvió después
-        const i = idx.get(k); const o = base[i];
-        const peor = estadoML(o.estado) === 'Venta' && estadoML(l.estado) !== 'Venta';
-        const geo = !o.prov && l.prov;
-        if (peor || geo) { base[i] = { ...o, ...(peor ? { estado: l.estado } : {}), ...(geo ? { prov: l.prov, ciudad: l.ciudad, cp: l.cp } : {}) }; upd++; }
+    if (state.ejemplo) { state.archivos = []; state.lineas = []; state.ejemplo = false; }
+    const base = state.lineas; const idx = new Map(base.map((l, i) => [l.venta + '|' + l.sku + '|' + l.mla, i]));
+    const PAR = 3, GUARDAR = 15; let hechos = 0, desdeGuardado = 0;
+    for (let g = 0; g < dias.length; g += PAR) {
+      const grupo = dias.slice(g, g + PAR);
+      mlMsg(`Trayendo ventas de Mercado Libre: ${dm(grupo[0])}${dias.length > 1 ? ` (día ${fInt(g + 1)} de ${fInt(dias.length)})` : ''}… ${fInt(cont.add)} líneas nuevas hasta ahora.`);
+      const res = await Promise.all(grupo.map(traerDiaML));
+      res.forEach((r) => mergeML(base, idx, r, cont));
+      hechos += grupo.length; desdeGuardado += grupo.length;
+      const ultimo = grupo[grupo.length - 1];
+      if (desdeGuardado >= GUARDAR || g + PAR >= dias.length) {
+        desdeGuardado = 0;
+        state.sync = { desde0: desde0 || s0.desde0 || null, hasta: ultimo, at: new Date().toISOString() };
+        if (!state.archivos.includes('Mercado Libre (API)')) state.archivos = state.archivos.concat('Mercado Libre (API)');
+        bumpData(); render(); await saveVentas();
       }
-      else { idx.set(k, base.length); base.push(l); add++; }
-    });
-    state.lineas = base; state.ejemplo = false; bumpData();
-    if (!state.archivos.includes('Mercado Libre (API)')) state.archivos = state.archivos.concat('Mercado Libre (API)');
-    state.sync = { at: new Date().toISOString(), hasta };
-    render();
-    await saveVentas();
-    mlMsg(`${mlLabel()} ${add ? fInt(add) + ' líneas nuevas' : 'Sin ventas nuevas'}${upd ? ', ' + fInt(upd) + ' actualizadas' : ''}.`, 'ok');
-  } catch (e) { mlMsg(mlError(e), 'bad'); }
+    }
+    mlMsg(`${mlLabel()} ${cont.add ? fInt(cont.add) + ' líneas nuevas' : 'Sin ventas nuevas'}${cont.upd ? ', ' + fInt(cont.upd) + ' actualizadas' : ''}.`, 'ok');
+  } catch (e) { mlMsg(mlError(e) + (state.sync && state.sync.hasta ? ` Lo traído hasta el ${dm(state.sync.hasta)} quedó guardado; tocá el botón para seguir.` : ''), 'bad'); }
   finally { mlBusy = false; btn.disabled = false; }
 }
 document.getElementById('b-ml').addEventListener('click', syncML);
@@ -1684,7 +1706,6 @@ document.getElementById('b-ml').addEventListener('click', syncML);
 // ---------- Tienda Randers (VTEX) por API ----------
 let vtBusy = false;
 function vtMsg(txt, kind) { const s = document.getElementById('vt-msg'); s.textContent = txt; s.className = kind || ''; }
-const dm = (d) => d.split('-').reverse().join('/');
 function vtLabel() {
   const v = state.vtSync;
   if (v && v.at) return `Última sincronización: ${fechaHora(v.at)}. Tienda Randers sale de VTEX desde el ${dm(v.desde0)} hasta el ${dm(v.hasta)}${v.hasta < isoDay(new Date()) ? ' (falta completar: tocá el botón para seguir)' : ''}.`;
@@ -1695,7 +1716,8 @@ function vtInicio() {
   // primera vez: desde el pedido más viejo de Tienda Randers que haya cargado (máximo 2 años, límite de VTEX)
   const hoy = new Date(); const tope = addDays(hoy, -720);
   const fs = state.pedidos.filter((p) => canalLabel(p.canal) === 'Tienda Randers' && okDate(p.fecha)).map((p) => p.fecha);
-  let d = fs.length ? d3.min(fs) : addDays(hoy, -365);
+  const h = new Date(((state.sync && state.sync.desde0) || HIST_DESDE) + 'T12:00:00');
+  let d = fs.length ? (d3.min(fs) < h ? d3.min(fs) : h) : h;
   if (d < tope) d = tope;
   return isoDay(d);
 }
@@ -1757,6 +1779,10 @@ function pubResumen() {
   pubMsg(`${fInt(n)} publicaciones${state.pubSync && state.pubSync.at ? ', actualizadas el ' + fechaHora(state.pubSync.at) : ''}. ${fInt(CQ.api)} con cuota según la tabla${sinT ? `, ${fInt(sinT)} con un % que no está en la tabla (abrí "Tabla de cuotas")` : ''}${sinF ? `, ${fInt(sinF)} sin dato de financiación` : ''}.`, sinT ? 'bad' : 'ok');
 }
 function fuentesResumen() {
+  // si los datos guardados llegaron después de conectar, actualizar los mensajes de "Conector listo"
+  const mm = document.getElementById('ml-msg'), vm = document.getElementById('vt-msg');
+  if (MCP_READY && !mlBusy && mm && /^Conector listo/.test(mm.textContent)) mlMsg(mlLabel());
+  if (MCP_READY && !vtBusy && vm && /^Conector listo/.test(vm.textContent)) vtMsg(vtLabel());
   const r = document.getElementById('fuentes-res'); if (!r) return;
   const ult = (arr) => { const f = arr.filter(okDate); return f.length ? fmtIdx(dayIdx(d3.max(f)), true) : null; };
   const p = [];
@@ -1857,7 +1883,7 @@ async function bootML(dbReady) {
   let perm = 'prompt';
   try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
   // con permiso ya dado, se sincroniza solo al abrir (una vez cada 30 minutos como máximo)
-  const fresh = state.sync && state.sync.at && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
+  const fresh = state.sync && state.sync.at && state.sync.hasta >= isoAdd(isoDay(new Date()), -1) && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
   if (perm === 'granted' && !fresh) await syncML();
   const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
   const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
