@@ -492,6 +492,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
       <li><b>Mercado Envíos:</b> incluye "Colecta de Mercado Envíos" y "Mercado Envíos (sin detalle)".</li>
       <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
       <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack" y todos los puntos de retiro que terminan en "(Urbano)".</li>
+      <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet", "Punto de retiro" y "pickup-point".</li>
     </ul>
     <h3>Números</h3>
     <ul>
@@ -540,8 +541,10 @@ const RENOMBRE_ENVIO = {
 // además, por nombre sin mayúsculas ni acentos
 const RENOMBRE_ENVIO_N = { 'envio a domicilio estandar': 'EnvioPack', 'retiro en sucursal urbano': 'EnvioPack', 'envio-pack': 'EnvioPack', 'enviopack': 'EnvioPack' };
 const sinAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// retiros propios en La Plata (locales, puntos de retiro): todos son Retiro CD514
+const ES_RETIRO = /^(retiro|punto de retiro|pickup|randers point|bebesit argentrade)/;
 // los puntos de retiro de Urbano ("CAPITAL (Urbano)", "Rosario (Urbano)"…) son EnvioPack
-const normEnvio = (e) => (e && (RENOMBRE_ENVIO[e] || RENOMBRE_ENVIO_N[sinAcento(e)] || (/\(\s*urbano\s*\)/i.test(e) ? 'EnvioPack' : null))) || e || 'Envío a tu cuenta';
+const normEnvio = (e) => (e && (RENOMBRE_ENVIO[e] || RENOMBRE_ENVIO_N[sinAcento(e)] || (/\(\s*urbano\s*\)/i.test(e) ? 'EnvioPack' : null) || (ES_RETIRO.test(sinAcento(e)) ? 'Retiro CD514' : null))) || e || 'Envío a tu cuenta';
 const envKey = (l) => l.envio || 'Envío a tu cuenta';
 // ---------- zonas geográficas (provincia + código postal) ----------
 const PROVINCIAS = ['CABA', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];

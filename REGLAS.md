@@ -9,7 +9,9 @@
 ## Tipos de envío
 - **Mercado Envíos:** "Colecta de Mercado Envíos", "Mercado Envíos (sin detalle)".
 - **Envío a tu cuenta:** "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG", envío propio, vacío.
-- **EnvioPack:** "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack".
+- **EnvioPack:** "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack" y todo lo que termina en "(Urbano)".
+- **Retiro CD514:** "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet", "Punto de retiro", "pickup-point".
+- **Southpost:** queda aparte.
 - En el reporte de Mercado Libre, solo las filas hijas de un "Paquete de N productos" heredan envío y ubicación del paquete.
 
 ## Qué se cuenta
