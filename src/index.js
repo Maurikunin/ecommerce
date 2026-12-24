@@ -56,23 +56,31 @@ async function authStart(url, env) {
   if (!safeEqual(url.searchParams.get('k') || '', env.MCP_KEY || '')) return html('Falta la clave', '<p>Abrí este enlace con <code>?k=TU_MCP_KEY</code> al final.</p>', 403);
   if (!env.ML_CLIENT_ID || /PEGAR/.test(env.ML_CLIENT_ID)) return html('Falta el App ID', '<p>Completá <code>ML_CLIENT_ID</code> en <code>wrangler.toml</code> y volvé a publicar.</p>', 400);
   const state = crypto.randomUUID();
-  await env.KV.put('oauth_state', state, { expirationTtl: 600 });
+  // PKCE: Mercado Libre lo exige si la aplicación lo tiene activado, y no molesta si no
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  await env.KV.put('oauth_state', JSON.stringify({ state, verifier }), { expirationTtl: 600 });
   const u = new URL(ML_AUTH);
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('client_id', env.ML_CLIENT_ID);
   u.searchParams.set('redirect_uri', redirectUri(env, url));
   u.searchParams.set('state', state);
+  u.searchParams.set('code_challenge', challenge);
+  u.searchParams.set('code_challenge_method', 'S256');
   return Response.redirect(u.toString(), 302);
 }
 
 async function authCallback(url, env) {
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
-  const saved = await env.KV.get('oauth_state');
-  if (!code) return html('Autorización cancelada', '<p>Mercado Libre no devolvió el código. Volvé a intentar desde <code>/auth/start</code>.</p>', 400);
-  if (!saved || saved !== state) return html('El enlace venció', '<p>Pasaron más de 10 minutos o el enlace no es el último. Volvé a abrir <code>/auth/start?k=…</code>.</p>', 400);
+  let saved = null; try { saved = JSON.parse(await env.KV.get('oauth_state') || 'null'); } catch (e) {}
+  if (!code) {
+    const err = url.searchParams.get('error_description') || url.searchParams.get('error') || '';
+    return html('Autorización cancelada', `<p>Mercado Libre no devolvió el código${err ? ': <b>' + esc(err) + '</b>' : ''}. Volvé a intentar desde <code>/auth/start</code>.</p>`, 400);
+  }
+  if (!saved || saved.state !== state) return html('El enlace venció', '<p>Pasaron más de 10 minutos o el enlace no es el último. Volvé a abrir <code>/auth/start?k=…</code>.</p>', 400);
   await env.KV.delete('oauth_state');
-  const tok = await mlToken(env, { grant_type: 'authorization_code', code, redirect_uri: redirectUri(env, url) });
+  const tok = await mlToken(env, { grant_type: 'authorization_code', code, redirect_uri: redirectUri(env, url), code_verifier: saved.verifier });
   await saveTokens(env, tok);
   let nick = '';
   try { const me = await mlGet(env, '/users/me'); nick = me.nickname || ''; await env.KV.put('nickname', nick); } catch (e) {}
@@ -464,6 +472,7 @@ function checkFechas(desde, hasta) {
   if (!ok(desde) || !ok(hasta)) throw new ToolError('Usá fechas con formato AAAA-MM-DD en "desde" y "hasta".');
   if (hasta < desde) throw new ToolError('"hasta" no puede ser anterior a "desde".');
 }
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const round2 = (x) => Math.round(x * 100) / 100;
 async function pool(items, n, fn) {
   let i = 0;
