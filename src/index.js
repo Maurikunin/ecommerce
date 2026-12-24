@@ -400,7 +400,66 @@ async function ventasVTEX(env, args) {
 }
 
 // =====================================================================
-// estado de las dos conexiones
+// Tiendanube (Tienda Bebesit)
+// =====================================================================
+const TN_API = 'https://api.tiendanube.com/v1';
+// Token de "Aplicación a medida" creado en el admin de Tiendanube (secreto TN_ACCESS_TOKEN) + ID de la tienda (TN_STORE_ID)
+async function tnGet(env, path, origin) {
+  if (!env.TN_STORE_ID || /PEGAR/.test(env.TN_STORE_ID)) throw new ToolError('Falta TN_STORE_ID en wrangler.toml.');
+  if (!env.TN_ACCESS_TOKEN) throw new ToolError('Falta el secreto TN_ACCESS_TOKEN en Cloudflare (token de la aplicación a medida de Tiendanube).');
+  const tok = env.TN_ACCESS_TOKEN;
+  const r = await fetch(`${TN_API}/${env.TN_STORE_ID}${path}`, { headers: { Authentication: 'bearer ' + tok, Authorization: 'Bearer ' + tok, 'User-Agent': `Tablero de ventas Randers (${origin || 'https://workers.dev'})`, accept: 'application/json' } });
+  if (r.status === 404) return { vacio: true, data: [] };
+  if (r.status === 401 || r.status === 403) throw new ToolError(`Tiendanube respondió ${r.status}: el token no es válido o la aplicación a medida no tiene permiso de Pedidos.`);
+  if (r.status === 429) throw new ToolError('Tiendanube pidió esperar (demasiadas consultas). Probá de nuevo en un minuto.');
+  if (r.status === 402) throw new ToolError('Tiendanube respondió 402: la tienda o la app tienen un pago pendiente.');
+  if (!r.ok) throw new ToolError(`Tiendanube respondió ${r.status} en ${path.split('?')[0]}`);
+  return { vacio: false, data: await r.json() };
+}
+function tnEstado(o) {
+  const pago = o.payment_status || '', envio = o.shipping_status || '';
+  const enviado = envio === 'fulfilled' || envio === 'shipped' || envio === 'delivered';
+  if ((pago === 'refunded' || o.status === 'cancelled') && enviado && (o.paid_at || pago === 'refunded')) return 'Devolución';
+  if (o.status === 'cancelled' || pago === 'voided') return 'Cancelada';
+  if (pago === 'refunded') return 'Devolución';
+  if (pago === 'partially_refunded') return 'Reembolso parcial';
+  if (pago === 'pending' || pago === 'abandoned' || pago === 'authorized' || pago === 'partially_paid') return 'Pago pendiente';
+  return o.status === 'closed' ? 'Cerrado' : 'Abierto';
+}
+function tnEnvio(o) {
+  const so = o.shipping_option;
+  const nombre = (so && typeof so === 'object' ? (so.name || so.code) : so) || o.shipping || '';
+  if (o.shipping_pickup_type === 'pickup' && !nombre) return 'Retiro en local';
+  return String(nombre || 'Sin dato de envío');
+}
+async function ventasTN(env, args, origin) {
+  const desde = args && args.desde, hasta = (args && args.hasta) || desde;
+  const pagina = Math.max(1, parseInt((args && args.pagina) || 1, 10) || 1);
+  checkFechas(desde, hasta);
+  const POR = 100;
+  const ini = new Date(`${desde}T00:00:00.000${TZ}`).toISOString(), fin = new Date(`${hasta}T23:59:59.999${TZ}`).toISOString();
+  const q = new URLSearchParams({ created_at_min: ini, created_at_max: fin, per_page: String(POR), page: String(pagina) });
+  const { data } = await tnGet(env, '/orders?' + q.toString(), origin);
+  const orders = Array.isArray(data) ? data : [];
+  const lineas = []; let deML = 0;
+  for (const o of orders) {
+    // los pedidos que Tiendanube importa de Mercado Libre ya vienen por la API de Mercado Libre
+    if (o.storefront === 'meli') { deML++; continue; }
+    const estado = tnEstado(o), envio = tnEnvio(o);
+    const a = o.shipping_address || {};
+    const n = new Map();
+    for (const it of o.products || []) {
+      const sku = String(it.sku || it.variant_id || it.product_id || 'sin SKU');
+      const k = (n.get(sku) || 0) + 1; n.set(sku, k);
+      const q2 = Number(it.quantity) || 1;
+      lineas.push({ venta: String(o.id), numero: o.number ?? null, n: k, fecha: o.created_at, estado, estado_tn: `${o.status}/${o.payment_status}/${o.shipping_status}`, sku, titulo: String(it.name || ''), unidades: q2, ingresos: round2((Number(it.price) || 0) * q2), envio, origen: o.storefront || '', provincia: a.province || '', localidad: a.city || a.locality || '', cp: String(a.zipcode || '') });
+    }
+  }
+  return { canal: 'Tienda Bebesit', desde, hasta, pagina, ordenes: orders.length, de_mercadolibre: deML, siguiente_pagina: orders.length === POR ? pagina + 1 : null, lineas };
+}
+
+// =====================================================================
+// estado de las conexiones
 // =====================================================================
 async function estado(env) {
   const out = { mercadolibre: null, vtex: null };
@@ -408,6 +467,8 @@ async function estado(env) {
   catch (e) { out.mercadolibre = { conectado: false, mensaje: e.message }; }
   try { vtexBase(env); await vtexGet(env, '/api/oms/pvt/orders?per_page=1&page=1'); out.vtex = { conectado: true, cuenta: env.VTEX_ACCOUNT }; }
   catch (e) { out.vtex = { conectado: false, mensaje: e.message }; }
+  try { await tnGet(env, '/orders?per_page=1'); out.tiendanube = { conectado: true, tienda: env.TN_STORE_ID }; }
+  catch (e) { out.tiendanube = { conectado: false, mensaje: e.message }; }
   return out;
 }
 
@@ -441,6 +502,12 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
   {
+    name: 'ventas_tiendanube', title: 'Ventas de Tienda Bebesit (Tiendanube)',
+    description: 'Pedidos de Tiendanube (una línea por producto) creados entre "desde" y "hasta", de a 100 pedidos por página, con estado, tipo de envío y provincia/localidad/CP de entrega. Si "siguiente_pagina" no es null, volvé a llamar con esa página. No incluye los pedidos que Tiendanube importa de Mercado Libre.',
+    inputSchema: { type: 'object', properties: { ...RANGO, pagina: { type: 'integer', minimum: 1 } }, required: ['desde'] },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
     name: 'estado_conexion', title: 'Estado de las conexiones',
     description: 'Dice si Mercado Libre y VTEX están conectados.',
     inputSchema: { type: 'object', properties: {} },
@@ -453,19 +520,20 @@ async function mcp(req, env) {
   try { body = await req.json(); } catch (e) { return rpcJson({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido' } }); }
   const msgs = Array.isArray(body) ? body : [body];
   const out = [];
-  for (const m of msgs) { const r = await handle(m, env); if (r) out.push(r); }
+  const origin = new URL(req.url).origin;
+  for (const m of msgs) { const r = await handle(m, env, origin); if (r) out.push(r); }
   if (!out.length) return new Response(null, { status: 202 });
   return rpcJson(Array.isArray(body) ? out : out[0]);
 }
 
-async function handle(m, env) {
+async function handle(m, env, origin) {
   if (!m || typeof m !== 'object') return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Pedido inválido' } };
   const { id, method, params } = m;
   if (id === undefined || id === null) return null; // notificación
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.1.0' }, instructions: 'Ventas de Mercado Libre y de la tienda VTEX (Tienda Randers). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.2.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
@@ -474,6 +542,7 @@ async function handle(m, env) {
         let data;
         if (name === 'ventas_mercadolibre') data = await ventasML(env, args);
         else if (name === 'ventas_vtex') data = await ventasVTEX(env, args);
+        else if (name === 'ventas_tiendanube') data = await ventasTN(env, args, origin);
         else if (name === 'publicaciones_mercadolibre') data = await publicacionesML(env, args);
         else if (name === 'diagnostico_publicacion') data = await diagnosticoML(env, args);
         else if (name === 'estado_conexion') data = await estado(env);
@@ -512,8 +581,9 @@ function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 async function statusPage(env) {
   const ml = !!(await env.KV.get('tokens')); const nick = await env.KV.get('nickname');
   const vt = !!(env.VTEX_ACCOUNT && !/PEGAR/.test(env.VTEX_ACCOUNT) && env.VTEX_APP_KEY && env.VTEX_APP_TOKEN);
+  const tn = !!(env.TN_STORE_ID && !/PEGAR/.test(env.TN_STORE_ID) && env.TN_ACCESS_TOKEN);
   const fila = (ok, txt) => `<li>${ok ? '✅' : '⬜'} ${txt}</li>`;
-  return html('Ventas Randers', `<ul style="list-style:none;padding:0">${fila(ml, 'Mercado Libre' + (ml && nick ? ': <b>' + esc(nick) + '</b>' : ml ? ' autorizado' : ': falta autorizar (abrí <code>/auth/start?k=TU_MCP_KEY</code>)'))}${fila(vt, 'VTEX' + (vt ? ': <b>' + esc(env.VTEX_ACCOUNT) + '</b> (credenciales cargadas)' : ': faltan la cuenta o las credenciales'))}</ul>`);
+  return html('Ventas Randers', `<ul style="list-style:none;padding:0">${fila(ml, 'Mercado Libre' + (ml && nick ? ': <b>' + esc(nick) + '</b>' : ml ? ' autorizado' : ': falta autorizar (abrí <code>/auth/start?k=TU_MCP_KEY</code>)'))}${fila(vt, 'VTEX' + (vt ? ': <b>' + esc(env.VTEX_ACCOUNT) + '</b> (credenciales cargadas)' : ': faltan la cuenta o las credenciales'))}${fila(tn, 'Tiendanube' + (tn ? ': tienda <b>' + esc(env.TN_STORE_ID) + '</b> (token cargado)' : ': falta el token (secreto TN_ACCESS_TOKEN)'))}</ul>`);
 }
 function html(title, body, status = 200) {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><body style="font-family:system-ui,sans-serif;max-width:560px;margin:48px auto;padding:0 16px;line-height:1.5"><h1 style="font-size:22px">${esc(title)}</h1>${body}</body>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });

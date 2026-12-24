@@ -10,6 +10,8 @@ compatibility_date = "2025-06-01"
 ML_CLIENT_ID = "3731024263117079"
 # Nombre de la cuenta VTEX, lo que va antes de .myvtex.com (paso 3 de LEEME.md)
 VTEX_ACCOUNT = "randers"
+# ID de la tienda de Tiendanube (Tienda Bebesit; no es secreto). El token va como secreto TN_ACCESS_TOKEN.
+TN_STORE_ID = "1572452"
 
 # ID del espacio KV creado en Cloudflare (paso 2 y 3 de LEEME.md)
 [[kv_namespaces]]
