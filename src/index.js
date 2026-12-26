@@ -656,11 +656,13 @@ async function analytics(env, args) {
   if (!props.length) throw new ToolError('Faltan las propiedades de Analytics (GA4_PROPIEDADES, por ejemplo "Randers:123456,Bebesit:654321").');
   const p = props.find((x) => x[0].toLowerCase() === String((args && args.marca) || '').toLowerCase());
   if (!p) throw new ToolError('Pasá "marca": ' + props.map((x) => x[0]).join(' o ') + '.');
-  const dims = ((args && args.nivel) || 'dia') === 'dia' ? ['date', 'sessionDefaultChannelGroup'] : ['sessionDefaultChannelGroup', 'sessionSourceMedium', 'sessionCampaignName'];
-  const mets = ['sessions', 'totalUsers', 'newUsers', 'engagedSessions', 'addToCarts', 'checkouts', 'transactions', 'purchaseRevenue'];
-  const nombres = { date: 'fecha', sessionDefaultChannelGroup: 'canal', sessionSourceMedium: 'fuente_medio', sessionCampaignName: 'campana', sessions: 'sesiones', totalUsers: 'usuarios', newUsers: 'usuarios_nuevos', engagedSessions: 'sesiones_con_interaccion', addToCarts: 'agregados_al_carrito', checkouts: 'inicios_de_compra', transactions: 'compras', purchaseRevenue: 'ingresos' };
+  const pauta = args && args.nivel === 'pauta';
+  const dims = pauta ? ['date', 'sessionSourceMedium', 'sessionCampaignName'] : ((args && args.nivel) || 'dia') === 'dia' ? ['date', 'sessionDefaultChannelGroup'] : ['sessionDefaultChannelGroup', 'sessionSourceMedium', 'sessionCampaignName'];
+  // pauta: costo, clics e impresiones que Analytics recibe de Google Ads vinculado o de costos importados
+  const mets = pauta ? ['advertiserAdCost', 'advertiserAdClicks', 'advertiserAdImpressions', 'sessions', 'transactions', 'purchaseRevenue'] : ['sessions', 'totalUsers', 'newUsers', 'engagedSessions', 'addToCarts', 'checkouts', 'transactions', 'purchaseRevenue'];
+  const nombres = { date: 'fecha', sessionDefaultChannelGroup: 'canal', sessionSourceMedium: 'fuente_medio', sessionCampaignName: 'campana', sessions: 'sesiones', totalUsers: 'usuarios', newUsers: 'usuarios_nuevos', engagedSessions: 'sesiones_con_interaccion', addToCarts: 'agregados_al_carrito', checkouts: 'inicios_de_compra', transactions: 'compras', purchaseRevenue: 'ingresos', advertiserAdCost: 'inversion', advertiserAdClicks: 'clics', advertiserAdImpressions: 'impresiones' };
   const offset = Math.max(0, parseInt((args && args.offset) || 0, 10) || 0), limit = 1000;
-  const r = await googlePost(env, GA_SCOPE, `${GA4_API}/properties/${p[1]}:runReport`, { dateRanges: [{ startDate: desde, endDate: hasta }], dimensions: dims.map((name) => ({ name })), metrics: mets.map((name) => ({ name })), limit: String(limit), offset: String(offset), orderBys: [dims[0] === 'date' ? { dimension: { dimensionName: 'date' } } : { metric: { metricName: 'sessions' }, desc: true }] });
+  const r = await googlePost(env, GA_SCOPE, `${GA4_API}/properties/${p[1]}:runReport`, { ...(pauta ? { metricFilter: { filter: { fieldName: 'advertiserAdImpressions', numericFilter: { operation: 'GREATER_THAN', value: { int64Value: '0' } } } } } : {}), dateRanges: [{ startDate: desde, endDate: hasta }], dimensions: dims.map((name) => ({ name })), metrics: mets.map((name) => ({ name })), limit: String(limit), offset: String(offset), orderBys: [dims[0] === 'date' ? { dimension: { dimensionName: 'date' } } : { metric: { metricName: 'sessions' }, desc: true }] });
   const filas = (r.rows || []).map((x) => {
     const o = {}; dims.forEach((d, i) => { const v = x.dimensionValues[i].value; o[nombres[d]] = d === 'date' ? v.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3') : v; });
     mets.forEach((m, i) => { o[nombres[m]] = round2(Number(x.metricValues[i].value) || 0); });
@@ -736,8 +738,8 @@ const TOOLS = [
   },
   {
     name: 'analitica_web', title: 'Google Analytics 4',
-    description: 'Tráfico y embudo de la tienda de una marca: sesiones, usuarios, carritos, inicios de compra, compras, ingresos y conversión. "nivel": "dia" (por día y canal) o "fuentes" (por canal, fuente/medio y campaña). Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
-    inputSchema: { type: 'object', properties: { marca: { type: 'string', enum: ['Randers', 'Bebesit'] }, nivel: { type: 'string', enum: ['dia', 'fuentes'] }, ...RANGO, offset: { type: 'integer', minimum: 0 } }, required: ['marca', 'desde'] },
+    description: 'Tráfico y embudo de la tienda de una marca: sesiones, usuarios, carritos, inicios de compra, compras, ingresos y conversión. "nivel": "dia" (por día y canal), "fuentes" (por canal, fuente/medio y campaña) o "pauta" (inversión, clics e impresiones por día y campaña, si Analytics tiene vinculado Google Ads). Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
+    inputSchema: { type: 'object', properties: { marca: { type: 'string', enum: ['Randers', 'Bebesit'] }, nivel: { type: 'string', enum: ['dia', 'fuentes', 'pauta'] }, ...RANGO, offset: { type: 'integer', minimum: 0 } }, required: ['marca', 'desde'] },
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
   {
