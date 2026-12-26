@@ -4,11 +4,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: tablero operativo — barra de carga arriba, KPIs, dos gráficos, ranking agrupado por SKU */
+/* Layout: menú lateral fijo con secciones agrupadas; a la derecha, barra de período y la vista elegida */
 :root {
   --bg: #f5f6f8; --panel: #ffffff; --fg: #15191f; --muted: #5d6573; --line: #dfe2e8; --accent: #2949c7; --accent-soft: #e6ebfb;
   --warn: #b25a00; --warn-soft: #fff1e0;
   --q1: #2949c7; --q3: #1a9a8a; --q6: #d18a00; --q9: #c2477a; --q12: #6b3fb8; --qx: #9aa1ad;
+  --good: #14794a; --bad: #b3361f;
   --grid: #eceef2; --oc: #b9c0cc;
   --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
@@ -17,11 +18,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1216; --panel: #171b21; --fg: #e8ebf0; --muted: #9aa2b0; --line: #2a303a; --accent: #7d97ff; --accent-soft: #1d2540;
   --warn: #ffb45c; --warn-soft: #3a2a14;
-  --q1: #7d97ff; --q3: #3cc7b4; --q6: #f0b030; --q9: #ec79a6; --q12: #a988ec; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark } }
+  --q1: #5f7df2; --q3: #2fa596; --q6: #c98a10; --q9: #d9608f; --q12: #8a63e0; --good: #4cc38a; --bad: #ff8f7a; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0f1216; --panel: #171b21; --fg: #e8ebf0; --muted: #9aa2b0; --line: #2a303a; --accent: #7d97ff; --accent-soft: #1d2540;
   --warn: #ffb45c; --warn-soft: #3a2a14;
-  --q1: #7d97ff; --q3: #3cc7b4; --q6: #f0b030; --q9: #ec79a6; --q12: #a988ec; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark }
+  --q1: #5f7df2; --q3: #2fa596; --q6: #c98a10; --q9: #d9608f; --q12: #8a63e0; --good: #4cc38a; --bad: #ff8f7a; --qx: #6c7380; --grid: #232830; --oc: #4c5462; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
 .wrap { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
 h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
@@ -205,17 +206,180 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
 .ef span { color: var(--muted); }
 .btn-x { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
 .btn-x:hover { color: var(--warn); border-color: var(--warn); }
-
+.wrap { max-width: 1480px; padding-block: 0 48px; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.side { position: sticky; top: env(safe-area-inset-top, 0px); padding: 24px 0; display: flex; flex-direction: column; gap: 18px; max-height: 100vh; overflow-y: auto; }
+.side h1 { font-size: 1.3rem; padding-left: 12px; }
+.tabs { flex-direction: column; border: 0; gap: 2px; overflow: visible; }
+.tabs .gt { font-size: 12px; color: var(--muted); padding: 14px 12px 4px; }
+.tabs .gt:first-child { padding-top: 0; }
+.tab { font-family: var(--f-body); font-weight: 500; font-size: 14px; text-align: left; border: 0; border-radius: 8px; padding: 7px 12px; color: var(--fg); }
+.tab:hover { background: var(--grid); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.main { display: flex; flex-direction: column; gap: 20px; padding-block: 24px 0; min-width: 0; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.top h2 { font-weight: 800; font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -0.01em; }
+.per { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.per .note { flex: 1 1 100%; }
+.per label, .hbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.per input, .hbar input, .hbar select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.hbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.hero { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px 28px; align-items: center; }
+.hero-n { display: flex; flex-direction: column; gap: 4px; }
+.hero-n .l { font-size: 13px; color: var(--muted); }
+.hero-n .hv { font-family: var(--f-display); font-weight: 800; font-size: clamp(2rem, 3.6vw, 2.7rem); letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero-n .h { font-size: 13px; color: var(--muted); }
+.hero-n .legend { margin-top: 10px; }
+.dl { font-weight: 600; color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dl0 { color: var(--muted); font-weight: 400; }
+.grid.par { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.par .subt { max-width: 32ch; }
+.dl.up { color: var(--good); } .dl.dn { color: var(--bad); }
+.kpi .l { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.kpi .v { font-size: 1.5rem; white-space: nowrap; }
+.kpi.go { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kpi.go:hover { border-color: var(--accent); }
+.kpi.go:focus-visible, tr.clk:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bh { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.bloque, .det { display: flex; flex-direction: column; gap: 12px; }
+.det { gap: 16px; scroll-margin-top: 16px; }
+.det .dt { font-size: 1.35rem; font-weight: 800; }
+.det .dt::first-letter { text-transform: uppercase; }
+.cuatro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tx { overflow-x: auto; }
+.rank .tipo { font-weight: 600; }
+.subt { display: block; color: var(--muted); font-size: 12px; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
+.rank tr.sel td { background: var(--accent-soft); }
+.rank tr.tot td { font-weight: 600; border-bottom: 2px solid var(--line); }
+.fijo th:first-child, .fijo td:first-child { position: sticky; left: 0; background: var(--panel); white-space: nowrap; }
+.fijo th:first-child { z-index: 2; }
+.fijo .subt { max-width: 22ch; }
+.btn:disabled { cursor: default; }
+@media (max-width: 900px) {
+  .grid.par { grid-template-columns: minmax(0, 1fr); }
+  .wrap { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; max-height: none; padding: 16px 0 0; gap: 10px; } .side h1 { padding-left: 0; }
+  .tabs { flex-direction: row; overflow-x: auto; padding-bottom: 6px; } .tabs .gt { display: none; }
+  .tab { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; }
+  .main { padding-top: 14px; } .hero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) { .rank td, .rank th { padding-inline: 5px; } #t-in-can td:nth-child(4), #tab-inicio .par section:first-child th:nth-child(4), #t-in-sku td:nth-child(4), #tab-inicio .par section:last-child th:nth-child(4) { display: none; } .cuatro { grid-template-columns: minmax(0, 1fr); } .subt { max-width: 17ch; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi .v { font-size: 1.25rem; } .fijo td:first-child { white-space: normal; min-width: 96px; } }
 </style>
 
 <div class="wrap">
-  <header>
+  <header class="side">
     <h1>Tablero de ventas</h1>
-    <p class="sub">Ranking de ventas por SKU, canal, publicación, cuota y tipo de envío, con stock, proyección y eventos.</p>
+    <div class="tabs" role="tablist" aria-label="Secciones">
+<span class="gt">General</span>
+<button type="button" class="tab" role="tab" id="tb-inicio" aria-controls="tab-inicio" aria-selected="true" data-tab="inicio">Inicio</button>
+<button type="button" class="tab" role="tab" id="tb-hist" aria-controls="tab-hist" aria-selected="false" data-tab="hist">Histórico</button>
+<span class="gt">Ventas</span>
+<button type="button" class="tab" role="tab" id="tb-canales" aria-controls="tab-canales" aria-selected="false" data-tab="canales">Canales</button>
+<button type="button" class="tab" role="tab" id="tb-sku" aria-controls="tab-sku" aria-selected="false" data-tab="sku">Productos</button>
+<button type="button" class="tab" role="tab" id="tb-envio" aria-controls="tab-envio" aria-selected="false" data-tab="envio">Envíos</button>
+<span class="gt">Marketing</span>
+<button type="button" class="tab" role="tab" id="tb-din" aria-controls="tab-din" aria-selected="false" data-tab="din">Ventas y marketing</button>
+<button type="button" class="tab" role="tab" id="tb-mkt" aria-controls="tab-mkt" aria-selected="false" data-tab="mkt">Tráfico y campañas</button>
+<span class="gt">Operación</span>
+<button type="button" class="tab" role="tab" id="tb-stock" aria-controls="tab-stock" aria-selected="false" data-tab="stock">Stock y proyección</button>
+<button type="button" class="tab" role="tab" id="tb-eventos" aria-controls="tab-eventos" aria-selected="false" data-tab="eventos">Eventos</button>
+<button type="button" class="tab" role="tab" id="tb-datos" aria-controls="tab-datos" aria-selected="false" data-tab="datos">Fuentes de datos</button>
+    </div>
   </header>
+  <main class="main">
+  <div class="top"><h2 id="titulo">Inicio</h2><span class="note" id="act-txt"></span></div>
+  <div class="per" id="per-bar">
+    <div class="controls" id="per-chips" role="group" aria-label="Período"></div>
+    <label for="d-desde">Desde <input type="date" id="d-desde"></label>
+    <label for="d-hasta">Hasta <input type="date" id="d-hasta"></label>
+    <p class="note" id="per-txt"></p>
+  </div>
 
+  <div class="tabpanel" id="tab-inicio" role="tabpanel" aria-labelledby="tb-inicio">
+    <section class="card hero" aria-label="Ingresos">
+      <div class="hero-n"><span class="l">Ingresos de todos los canales</span><span class="hv" id="in-ing">—</span><span class="h" id="in-ing-h"></span><span class="h" id="in-ing-d"></span><div class="legend" id="in-leg"></div></div>
+      <div class="chart" id="c-in"></div>
+    </section>
+    <p class="note" id="in-aviso" hidden></p>
+    <section class="kpis" id="in-kpis" aria-label="Indicadores de ventas"></section>
+    <section class="bloque"><div class="bh"><h2>Tiendas propias y marketing</h2><button type="button" class="btn-link" data-ir="din">Ver ventas y marketing</button></div><div class="kpis" id="in-mk"></div></section>
+    <div class="grid par">
+      <section class="card">
+        <div class="bh"><h2>Ventas por canal</h2><button type="button" class="btn-link" data-ir="canales">Ver canales</button></div>
+        <div class="tx"><table class="rank"><thead><tr><th>Canal</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">%</th><th class="r">Variación</th></tr></thead><tbody id="t-in-can"></tbody></table></div>
+      </section>
+    <section class="card">
+      <div class="bh"><h2>Productos más vendidos</h2><button type="button" class="btn-link" data-ir="sku">Ver productos</button></div>
+      <div class="tx"><table class="rank"><thead><tr><th>SKU</th><th class="r">Unidades</th><th class="r">Ingresos</th><th class="r">% del total</th></tr></thead><tbody id="t-in-sku"></tbody></table></div>
+    </section>
+    </div>
+      <section class="card">
+        <div class="bh"><h2>Envíos</h2><button type="button" class="btn-link" data-ir="envio">Ver envíos</button></div>
+        <div class="tx"><table class="rank"><thead><tr><th>Tipo</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-in-env"></tbody></table></div>
+      </section>
+  </div>
+
+  <div class="tabpanel" id="tab-canales" role="tabpanel" aria-labelledby="tb-canales" hidden>
+    <section class="card">
+      <h2>Todos los canales</h2>
+      <p class="note">Tocá un canal para ver su detalle abajo. Las devoluciones de Tienda Randers todavía no se registran.</p>
+      <div class="tx"><table class="rank"><thead><tr><th>Canal</th><th class="r">Ventas</th><th class="r">Unidades</th><th class="r">Ingresos</th><th class="r">%</th><th class="r">Variación</th><th class="r">Ticket</th><th class="r">Devol.</th></tr></thead><tbody id="t-can"></tbody></table></div>
+    </section>
+    <div class="det" id="can-det">
+      <div class="bh"><div><h2 class="dt" id="can-tit"></h2><p class="note" id="can-nota"></p></div><button type="button" class="btn ghost" id="b-can-sku">Ver sus productos y publicaciones</button></div>
+      <section class="kpis" id="can-kpis"></section>
+      <section class="card"><h2>Ingresos en el tiempo</h2><div class="legend" id="can-leg"></div><div class="chart" id="c-can"></div></section>
+      <div class="grid">
+        <section class="card"><h2>Productos más vendidos</h2><div class="tx"><table class="rank"><thead><tr><th>SKU</th><th class="r">Unidades</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-can-sku"></tbody></table></div></section>
+        <section class="card"><h2>Tipos de envío</h2><div class="tx"><table class="rank"><thead><tr><th>Tipo</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-can-env"></tbody></table></div></section>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabpanel" id="tab-din" role="tabpanel" aria-labelledby="tb-din" hidden>
+    <div class="envbar"><span class="envbar-l">Tienda</span><div class="controls" id="din-marcas"></div></div>
+    <p class="note" id="din-nota"></p>
+    <section class="kpis" id="din-kpis" aria-label="Ventas y marketing"></section>
+    <div class="envbar"><span class="envbar-l">Ver</span><div class="controls" id="din-g"></div></div>
+    <div class="cuatro">
+      <section class="card"><h2>Ventas de la tienda</h2><div class="chart" id="c-d1"></div></section>
+      <section class="card"><h2>Inversión en Google Ads</h2><div class="chart" id="c-d2"></div></section>
+      <section class="card"><h2>Sesiones</h2><div class="chart" id="c-d3"></div></section>
+      <section class="card"><h2>Conversión (pedidos sobre sesiones)</h2><div class="chart" id="c-d4"></div></section>
+    </div>
+    <section class="card">
+      <h2>Seguimiento</h2>
+      <p class="note">La variación es contra la fila anterior en el tiempo. ROAS: ingresos que Analytics asigna a las campañas sobre su inversión.</p>
+      <div class="tbox"><table class="rank fijo"><thead><tr><th>Período</th><th class="r">Ventas $</th><th class="r">Variación</th><th class="r">Pedidos</th><th class="r">Ticket</th><th class="r">Sesiones</th><th class="r">Conversión</th><th class="r">Inversión</th><th class="r">Inv./ventas</th><th class="r">ROAS</th></tr></thead><tbody id="t-din"></tbody></table></div>
+      <div class="exp"><button type="button" class="btn ghost" id="b-din-csv">Descargar CSV</button><span class="exp-msg" id="din-msg" role="status"></span></div>
+      <textarea class="exp-box" id="din-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    </section>
+  </div>
+
+  <div class="tabpanel" id="tab-hist" role="tabpanel" aria-labelledby="tb-hist" hidden>
+    <div class="hbar"><div class="controls" id="hist-g"></div><label id="hist-mes-l">Mes <select id="hist-mes"></select></label><label>Ir a un día <input type="date" id="hist-fecha"></label></div>
+    <div class="det" id="hist-dia" hidden>
+      <div class="bh"><div><h2 class="dt" id="dia-tit"></h2><p class="note" id="dia-sub"></p></div><div class="controls"><button type="button" class="btn ghost" id="b-dia-ant">Día anterior</button><button type="button" class="btn ghost" id="b-dia-sig">Día siguiente</button><button type="button" class="btn-link" id="b-dia-x">Cerrar</button></div></div>
+      <section class="kpis" id="dia-kpis"></section>
+      <div class="grid par">
+        <section class="card"><h2>Canales</h2><div class="tx"><table class="rank"><thead><tr><th>Canal</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">Variación</th></tr></thead><tbody id="t-dia-can"></tbody></table></div></section>
+        <section class="card"><h2>Productos</h2><div class="tx"><table class="rank"><thead><tr><th>SKU</th><th class="r">Unid.</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-dia-sku"></tbody></table></div></section>
+        <section class="card"><h2>Envíos</h2><div class="tx"><table class="rank"><thead><tr><th>Tipo</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-dia-env"></tbody></table></div></section>
+        <section class="card"><h2>Campañas de Google Ads</h2><div class="tx"><table class="rank"><thead><tr><th>Campaña</th><th class="r">Inversión</th><th class="r">Clics</th><th class="r">Ingresos</th></tr></thead><tbody id="t-dia-cam"></tbody></table></div></section>
+      </div>
+    </div>
+    <section class="card">
+      <div class="bh"><h2>Todos los datos</h2><div class="controls"><span class="envbar-l">Canales en</span><div class="controls" id="hist-met"></div></div></div>
+      <p class="note" id="hist-nota"></p>
+      <div class="tbox"><table class="rank fijo"><thead id="t-hist-h"></thead><tbody id="t-hist"></tbody></table></div>
+      <div class="exp"><button type="button" class="btn ghost" id="b-hist-csv">Descargar CSV</button><span class="exp-msg" id="hist-msg" role="status"></span></div>
+      <textarea class="exp-box" id="hist-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    </section>
+  </div>
+
+  <div class="tabpanel" id="tab-datos" role="tabpanel" aria-labelledby="tb-datos" hidden>
   <details class="fuentes" id="fuentes" open>
-  <summary><b>Fuentes de datos</b><span id="fuentes-res"></span></summary>
+  <summary hidden></summary><p class="note" id="fuentes-res"></p>
   <section class="load" aria-label="Fuentes de datos">
     <label class="drop" id="drop-ventas">
       <input type="file" id="f-ventas" accept=".xlsx,.xls,.csv" multiple>
@@ -265,22 +429,62 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
   <div class="status" id="status">
     <span id="st-file"><i class="dot"></i>—</span>
     <span id="st-save" class="save">—</span>
-    <label for="d-desde">Desde <input type="date" id="d-desde"></label>
-    <label for="d-hasta">Hasta <input type="date" id="d-hasta"></label>
     <label for="x-canc" hidden><input type="checkbox" id="x-canc" checked> Excluir canceladas</label>
     <button type="button" class="btn-link" id="b-reset">Borrar datos guardados</button>
   </div>
   <div class="alert" id="alert" hidden></div>
 
-  <div class="tabs" role="tablist" aria-label="Vistas">
-    <button type="button" class="tab" role="tab" id="tb-sku" aria-controls="tab-sku" aria-selected="true" data-tab="sku">Ranking por SKU</button>
-    <button type="button" class="tab" role="tab" id="tb-envio" aria-controls="tab-envio" aria-selected="false" data-tab="envio">Por tipo de envío</button>
-    <button type="button" class="tab" role="tab" id="tb-stock" aria-controls="tab-stock" aria-selected="false" data-tab="stock">Stock y proyección</button>
-    <button type="button" class="tab" role="tab" id="tb-eventos" aria-controls="tab-eventos" aria-selected="false" data-tab="eventos">Eventos</button>
-    <button type="button" class="tab" role="tab" id="tb-mkt" aria-controls="tab-mkt" aria-selected="false" data-tab="mkt">Marketing</button>
+  <details class="calc card" id="calc">
+    <summary>Cómo se calcula</summary>
+    <h3>De dónde sale cada canal</h3>
+    <ul>
+      <li><b>Mercado Libre:</b> solo del reporte "Ventas AR" y de la API de Mercado Libre. Las filas de Mercado Libre del Excel de Pedidos se ignoran.</li>
+      <li><b>Tienda Randers:</b> de la API de VTEX en el período que esta cubre; antes, del Excel de Pedidos.</li>
+      <li><b>Tienda Bebesit:</b> de la API de Tiendanube en el período que esta cubre; antes, del Excel de Pedidos. Los pedidos que Tiendanube importa de Mercado Libre no se cuentan ahí (ya vienen por Mercado Libre).</li>
+      <li><b>Los demás canales:</b> del Excel de Pedidos.</li>
+      <li><b>Nombres de canal:</b> Vtex se muestra como "Tienda Randers" y Tienda Nube como "Tienda Bebesit".</li>
+    </ul>
+    <h3>Qué se cuenta</h3>
+    <ul>
+      <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
+      <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
+      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En Tienda Randers (VTEX) las devoluciones todavía no se registran, así que su % figura en 0. En Tiendanube, pedido reembolsado o cancelado después de pagado y enviado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
+      <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
+    </ul>
+    <h3>Tipos de envío</h3>
+    <ul>
+      <li><b>Mercado Envíos:</b> incluye "Colecta de Mercado Envíos" y "Mercado Envíos (sin detalle)".</li>
+      <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
+      <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todos los puntos de retiro que terminan en "(Urbano)".</li>
+      <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet" y "pickup-point".</li>
+    </ul>
+    <h3>Comparaciones</h3>
+    <ul>
+      <li><b>Período anterior:</b> la misma cantidad de días justo antes. En "Este mes" y "Mes pasado", el mes previo. Si no hay datos de esas fechas, no se compara.</li>
+      <li><b>Conversión de las tiendas:</b> pedidos reales de VTEX y Tiendanube sobre sesiones de Analytics. En "Tráfico y campañas" se usan las compras que registra Analytics, por eso puede diferir.</li>
+      <li><b>Histórico:</b> una venta cuenta en el día en que se hizo, y una devolución en el día de la venta original.</li>
+    </ul>
+    <h3>Marketing</h3>
+    <ul>
+      <li><b>Fuente:</b> Google Analytics de cada tienda. La inversión es la de Google Ads que Analytics recibe por la vinculación entre las dos cuentas. Faltan Meta y Mercado Ads.</li>
+      <li><b>Conversión:</b> compras sobre sesiones. <b>ROAS:</b> ingresos que Analytics asigna a las campañas sobre su inversión.</li>
+      <li><b>Ingresos en Analytics y ventas de la tienda:</b> no dan igual. Analytics no registra a quienes rechazan las cookies y no descuenta cancelaciones.</li>
+      <li><b>Actualización:</b> el mes en curso se vuelve a traer completo. Un mes cerrado se revisa hasta 4 días después, porque Google corrige los últimos días.</li>
+    </ul>
+    <h3>Números</h3>
+    <ul>
+      <li><b>Ingresos:</b> precio por cantidad de cada línea, sin envío.</li>
+      <li><b>% del total:</b> ingresos de la fila sobre el total de lo que se ve con los filtros actuales.</li>
+      <li><b>% devoluciones:</b> unidades devueltas sobre unidades vendidas más devueltas.</li>
+      <li><b>Cuota de un MLA:</b> sale del % de financiación que informa Mercado Libre, traducido con la "Tabla de cuotas". Si la API no lo trae, se usa el archivo de cuotas.</li>
+      <li><b>Proyección:</b> ritmo diario = 0,6 × promedio de los últimos 28 días + 0,4 × promedio de los últimos 90, sin días de eventos. Los eventos futuros suman el aumento medido en eventos anteriores.</li>
+      <li><b>Ubicación:</b> provincia, localidad y código postal de entrega. Si faltan, se usa la dirección de facturación. Nunca se guardan nombres ni calles.</li>
+    </ul>
+  </details>
   </div>
 
-  <div class="tabpanel" id="tab-sku" role="tabpanel" aria-labelledby="tb-sku">
+
+  <div class="tabpanel" id="tab-sku" role="tabpanel" aria-labelledby="tb-sku" hidden>
   <section class="kpis" aria-label="Totales">
     <div class="kpi"><span class="l">Ingresos por productos</span><span class="v" id="k-ing">—</span><span class="h" id="k-ing-h">—</span></div>
     <div class="kpi"><span class="l">Unidades</span><span class="v" id="k-uni">—</span><span class="h" id="k-uni-h">—</span></div>
@@ -506,47 +710,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     </section>
   </div>
 
-  <details class="calc card" id="calc">
-    <summary>Cómo se calcula</summary>
-    <h3>De dónde sale cada canal</h3>
-    <ul>
-      <li><b>Mercado Libre:</b> solo del reporte "Ventas AR" y de la API de Mercado Libre. Las filas de Mercado Libre del Excel de Pedidos se ignoran.</li>
-      <li><b>Tienda Randers:</b> de la API de VTEX en el período que esta cubre; antes, del Excel de Pedidos.</li>
-      <li><b>Tienda Bebesit:</b> de la API de Tiendanube en el período que esta cubre; antes, del Excel de Pedidos. Los pedidos que Tiendanube importa de Mercado Libre no se cuentan ahí (ya vienen por Mercado Libre).</li>
-      <li><b>Los demás canales:</b> del Excel de Pedidos.</li>
-      <li><b>Nombres de canal:</b> Vtex se muestra como "Tienda Randers" y Tienda Nube como "Tienda Bebesit".</li>
-    </ul>
-    <h3>Qué se cuenta</h3>
-    <ul>
-      <li><b>No se cuentan:</b> pedidos cancelados ni con pago no aprobado (reembolsado, rechazado, cancelado, contracargo o pendiente).</li>
-      <li><b>Pedidos "Abierto":</b> se cuentan si el pago está aprobado, sin importar la antigüedad.</li>
-      <li><b>Devoluciones:</b> en Pedidos, estado de entrega devuelto, en devolución o a devolver, o pago reembolsado con entrega hecha o en camino. En Mercado Libre (API o reporte), ventas entregadas y después canceladas o reembolsadas, reembolsos al comprador y envíos no entregados que volvieron. En Tienda Randers (VTEX) las devoluciones todavía no se registran, así que su % figura en 0. En Tiendanube, pedido reembolsado o cancelado después de pagado y enviado. Como las devoluciones llegan después de la venta, cada día se vuelven a revisar los últimos 60 días de Mercado Libre y de VTEX. La revisión de todo el período se hace una sola vez. No suman a las ventas: se usan para el % de devoluciones por SKU.</li>
-      <li><b>Sin duplicados:</b> una línea de Mercado Libre es venta + SKU + MLA; una de Pedidos, número de pedido + SKU + orden dentro del pedido; una de VTEX, pedido + SKU + orden. Si vuelve a llegar, se actualiza en vez de sumarse.</li>
-    </ul>
-    <h3>Tipos de envío</h3>
-    <ul>
-      <li><b>Mercado Envíos:</b> incluye "Colecta de Mercado Envíos" y "Mercado Envíos (sin detalle)".</li>
-      <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
-      <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todos los puntos de retiro que terminan en "(Urbano)".</li>
-      <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet" y "pickup-point".</li>
-    </ul>
-    <h3>Marketing</h3>
-    <ul>
-      <li><b>Fuente:</b> Google Analytics de cada tienda. La inversión es la de Google Ads que Analytics recibe por la vinculación entre las dos cuentas. Faltan Meta y Mercado Ads.</li>
-      <li><b>Conversión:</b> compras sobre sesiones. <b>ROAS:</b> ingresos que Analytics asigna a las campañas sobre su inversión.</li>
-      <li><b>Ingresos en Analytics y ventas de la tienda:</b> no dan igual. Analytics no registra a quienes rechazan las cookies y no descuenta cancelaciones.</li>
-      <li><b>Actualización:</b> el mes en curso se vuelve a traer completo. Un mes cerrado se revisa hasta 4 días después, porque Google corrige los últimos días.</li>
-    </ul>
-    <h3>Números</h3>
-    <ul>
-      <li><b>Ingresos:</b> precio por cantidad de cada línea, sin envío.</li>
-      <li><b>% del total:</b> ingresos de la fila sobre el total de lo que se ve con los filtros actuales.</li>
-      <li><b>% devoluciones:</b> unidades devueltas sobre unidades vendidas más devueltas.</li>
-      <li><b>Cuota de un MLA:</b> sale del % de financiación que informa Mercado Libre, traducido con la "Tabla de cuotas". Si la API no lo trae, se usa el archivo de cuotas.</li>
-      <li><b>Proyección:</b> ritmo diario = 0,6 × promedio de los últimos 28 días + 0,4 × promedio de los últimos 90, sin días de eventos. Los eventos futuros suman el aumento medido en eventos anteriores.</li>
-      <li><b>Ubicación:</b> provincia, localidad y código postal de entrega. Si faltan, se usa la dirección de facturación. Nunca se guardan nombres ni calles.</li>
-    </ul>
-  </details>
+  </main>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -944,7 +1108,7 @@ async function boot() {
   DB.doc('estado/mkt').onSnapshot(async (snap) => {
     if (!snap.exists || snap.metadata.hasPendingWrites || mkBusy) return;
     const meta = snap.data(); if (meta.stamp === MK.stamp) return;
-    try { await loadMktDb(meta); drawMkt(); } catch (e) {}
+    try { await loadMktDb(meta); drawVista(); } catch (e) {}
   }, () => {});
   DB.doc('estado/tn').onSnapshot(async (snap) => {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
@@ -1140,7 +1304,7 @@ async function onVentas(files) {
     });
     state.lineas = base.concat(add);
     state.archivos = (state.ejemplo ? [] : state.archivos).concat([...files].map((f) => f.name));
-    state.ejemplo = false; state.desde = ''; state.hasta = '';
+    state.ejemplo = false;
     showAlert(''); bumpData();
     render();
     const geoTxt = geoUpd ? `, ${fInt(geoUpd)} completadas con su ubicación` : '';
@@ -1184,12 +1348,12 @@ document.getElementById('b-reset').addEventListener('click', async (ev) => {
   await clearSaved();
   state.stamp = null; state.actualizado = null; state.sync = null; savedSigs.length = 0; savedStamps.length = 0;
   state.cuotas = {}; state.cuotaSkus = {}; state.cuotaStamp = null; state.cuotasArchivo = '';
-  state.lineas = []; state.archivos = []; state.ejemplo = true; state.desde = ''; state.hasta = '';
+  state.lineas = []; state.archivos = []; state.ejemplo = true;
   state.pedidos = []; state.pedArchivos = []; state.skuTit = {}; pedSigs.length = 0; pedStamps.length = 0; state.vtex = []; state.vtSync = null; vtSigs.length = 0; vtStamps.length = 0; state.tn = []; state.tnSync = null; tnSigs.length = 0; tnStamps.length = 0; state.pubs = {}; state.pubSync = null; bumpData();
   showAlert(''); render(); saveMsg(savedLabel());
 });
-document.getElementById('d-desde').addEventListener('change', (e) => { state.desde = e.target.value; render(); });
-document.getElementById('d-hasta').addEventListener('change', (e) => { state.hasta = e.target.value; render(); });
+document.getElementById('d-desde').addEventListener('change', (e) => { state.per = 'custom'; state.desde = e.target.value; render(); });
+document.getElementById('d-hasta').addEventListener('change', (e) => { state.per = 'custom'; state.hasta = e.target.value; render(); });
 document.getElementById('x-canc').addEventListener('change', (e) => { state.exclCanc = e.target.checked; render(); });
 
 // ---------- cálculo ----------
@@ -1343,10 +1507,10 @@ function render() {
     (state.pedidos.length ? ` · Otros canales (Pedidos): ${fInt(UNI.info ? UNI.info.ped : 0)} líneas${UNI.info && UNI.info.pmax ? ' hasta el ' + hm(UNI.info.pmax) : ''}` : '') +
     (D.min ? ` · del ${fmtIdx(dayIdx(D.min), true)} al ${fmtIdx(dayIdx(D.max), true)}` : '') + ` · ${fInt(D.ventas)} ventas`));
   const dd = document.getElementById('d-desde'), dh = document.getElementById('d-hasta');
-  if (allF.length) { dd.min = dh.min = iso(d3.min(allF)); dd.max = dh.max = iso(d3.max(allF)); }
+  { const R = diario(); if (R.min) { dd.min = dh.min = R.min; dd.max = dh.max = R.max; } }
   dd.value = state.desde; dh.value = state.hasta;
   document.getElementById('cuota-info').textContent = state.cuotasArchivo ? `Archivo cargado: ${state.cuotasArchivo} · ${fInt(Object.keys(state.cuotas).length)} MLAs. Se usa solo para las publicaciones que la API no trae.` : 'Opcional: archivo MLA · SKU · cuota (ITEM_ID, COST_OF_FINANCING_MARKETPLACE), para publicaciones que la API no traiga.';
-  pubResumen(); fuentesResumen(); drawMkt();
+  pubResumen(); fuentesResumen(); drawVista();
   if (state.canalSel) { const names = new Set(D.porCanal.map((c) => c.canal)); [...state.canalSel].forEach((n) => { if (!names.has(n)) state.canalSel.delete(n); }); if (!state.canalSel.size) { state.canalSel = null; return render(); } }
   if (D.sinCuota.length) showAlert(`${D.sinCuota.length} MLA con venta no aparecen en el archivo de cuotas: ${D.sinCuota.slice(0, 6).map((r) => r.mla).join(', ')}${D.sinCuota.length > 6 ? '…' : ''}. Figuran como "sin cuota".`);
   else if (!document.getElementById('alert').textContent.startsWith('No se pudo')) showAlert('');
@@ -1701,16 +1865,14 @@ document.getElementById('b-copy-envsum').addEventListener('click', () => {
 
 // ---------- solapas ----------
 function showTab(name) {
-  if (!['sku', 'envio', 'stock', 'eventos', 'mkt'].includes(name)) name = 'sku';
+  if (!VISTAS[name]) name = 'inicio';
+  tabActual = name;
   document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
-  document.getElementById('tab-sku').hidden = name !== 'sku';
-  document.getElementById('tab-envio').hidden = name !== 'envio';
-  document.getElementById('tab-stock').hidden = name !== 'stock';
-  document.getElementById('tab-eventos').hidden = name !== 'eventos';
-  document.getElementById('tab-mkt').hidden = name !== 'mkt';
+  document.querySelectorAll('.tabpanel').forEach((p) => { p.hidden = p.id !== 'tab-' + name; });
   if (name === 'sku' && lastD) drawSku(lastD);
-  if (name === 'mkt') drawMkt();
+  drawVista();
 }
+document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irA(b.dataset.ir)));
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); try { history.replaceState(null, '', '#' + b.dataset.tab); } catch (e) { location.hash = b.dataset.tab; } }));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
@@ -2141,7 +2303,7 @@ async function syncMkt() {
       const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
       MK.stamp = stamp; if (i === tareas.length - 1) MK.at = doc.at;
       if (DB) await DB.doc('estado/mkt').set({ ids: [...MK.docs.keys()], at: MK.at, stamp });
-      drawMkt();
+      drawVista();
     }
     mkMsg(mkLabel(), 'ok');
   } catch (e) { mkMsg(mlError(e).replace('Mercado Libre: ', 'Analytics: ').replace('No se pudieron traer las ventas', 'No se pudieron traer los datos').replace('Traer ventas nuevas', 'Actualizar marketing') + (MK.docs.size ? ' Lo ya traído quedó guardado.' : ''), 'bad'); }
@@ -2549,6 +2711,329 @@ document.getElementById('b-ev-add').addEventListener('click', () => {
 });
 document.getElementById('b-ev-sug').addEventListener('click', () => {
   state.eventos = EVENTOS_SUGERIDOS.map(([nombre, desde, hasta]) => ({ id: newId(), nombre, desde, hasta })); EV_VER++; saveEventos(); drawEventos(); drawStock();
+});
+
+// ====================================================================
+// Vistas generales: Inicio, Canales, Ventas y marketing, Histórico
+// ====================================================================
+const CANAL_API = new Set(['Mercado Libre', 'Tienda Randers', 'Tienda Bebesit']);
+const $id = (id) => document.getElementById(id);
+const poner = (id, t) => { $id(id).textContent = t; };
+let tabActual = 'inicio';
+const DIAS_SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const semana = (d) => DIAS_SEM[new Date(d + 'T12:00:00').getDay()];
+const mesNom = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+const f2 = (x) => x == null || !isFinite(x) ? '—' : (x * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + '%';
+const f1d = (x) => x == null || !isFinite(x) ? '—' : x.toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const fCorta = (v) => Math.abs(v) >= 1e6 ? fM(v) : fARS(v);
+
+// ---------- ventas por día (se calcula una vez por cada carga de datos) ----------
+let DIA = { uni: null, m: new Map(), min: null, max: null };
+function diario() {
+  unify(); if (DIA.uni === UNI) return DIA;
+  const m = new Map(), vistas = new Set();
+  const dd = (d) => { let x = m.get(d); if (!x) { x = { i: 0, u: 0, v: 0, dev: 0, c: new Map(), L: [] }; m.set(d, x); } return x; };
+  const cc = (x, c) => { let y = x.c.get(c); if (!y) { y = { i: 0, u: 0, v: 0, dev: 0 }; x.c.set(c, y); } return y; };
+  for (const l of UNI.lines) {
+    if (!okDate(l.fecha)) continue;
+    const x = dd(iso(l.fecha)), y = cc(x, canalKey(l)); x.L.push(l);
+    x.i += l.ingresos; x.u += l.unidades; y.i += l.ingresos; y.u += l.unidades;
+    if (!vistas.has(l.venta)) { vistas.add(l.venta); x.v++; y.v++; }
+  }
+  for (const l of UNI.devs || []) { if (!okDate(l.fecha)) continue; const x = dd(iso(l.fecha)), y = cc(x, canalKey(l)); x.dev += l.unidades; y.dev += l.unidades; }
+  const k = [...m.keys()].sort();
+  DIA = { uni: UNI, m, min: k[0] || null, max: k[k.length - 1] || null };
+  return DIA;
+}
+// los canales del Excel solo se conocen entre la primera y la última fecha del archivo
+const excelMin = () => UNI.info && UNI.info.pmin ? iso(UNI.info.pmin) : null;
+const excelMax = () => UNI.info && UNI.info.pmax ? iso(UNI.info.pmax) : null;
+const apiHasta = (c) => { const x = c === 'Mercado Libre' ? state.sync : c === 'Tienda Randers' ? state.vtSync : state.tnSync; return x && x.hasta; };
+const sinDato = (canal, d) => CANAL_API.has(canal) ? !!apiHasta(canal) && d > apiHasta(canal) : (!excelMax() || d > excelMax() || d < excelMin());
+const rango = (a, b) => { const o = []; if (a && b) for (let d = a; d <= b; d = isoAdd(d, 1)) o.push(d); return o; };
+function sumar(a, b, canales) {
+  const D = diario(), t = { i: 0, u: 0, v: 0, dev: 0, c: new Map() };
+  for (const d of rango(a, b)) {
+    const x = D.m.get(d); if (!x) continue;
+    for (const [c, y] of x.c) {
+      if (canales && !canales.has(c)) continue;
+      let z = t.c.get(c); if (!z) { z = { i: 0, u: 0, v: 0, dev: 0 }; t.c.set(c, z); }
+      for (const k of ['i', 'u', 'v', 'dev']) { z[k] += y[k]; t[k] += y[k]; }
+    }
+  }
+  return t;
+}
+const lineasDe = (a, b, canal) => { const D = diario(), o = []; for (const d of rango(a, b)) { const x = D.m.get(d); if (x) for (const l of x.L) if (!canal || canalKey(l) === canal) o.push(l); } return o; };
+
+// ---------- marketing por día ----------
+let MKDIA = { k: null, m: null };
+function mktDiario() {
+  const k = MK.stamp + '|' + MK.docs.size; if (MKDIA.k === k) return MKDIA.m;
+  const m = { Randers: new Map(), Bebesit: new Map() };
+  const g = (marca, d) => { let x = m[marca].get(d); if (!x) { x = { ses: 0, cart: 0, comp: 0, ing: 0, inv: 0, clk: 0, imp: 0, pIng: 0 }; m[marca].set(d, x); } return x; };
+  for (const [id, doc] of MK.docs) {
+    const marca = MK_MARCAS.find((q) => id.startsWith(q.toLowerCase() + '-')); if (!marca) continue;
+    for (const t of doc.dia || []) { const r = JSON.parse(t), x = g(marca, r[0]); x.ses += r[2]; x.cart += r[3]; x.comp += r[5]; x.ing += r[6]; }
+    for (const t of doc.pauta || []) { const r = JSON.parse(t), x = g(marca, r[0]); x.inv += r[2]; x.clk += r[3]; x.imp += r[4]; x.pIng += r[6]; }
+  }
+  MKDIA = { k, m }; return m;
+}
+function sumarMk(a, b, marca) {
+  const m = mktDiario(), t = { n: 0, ses: 0, cart: 0, comp: 0, ing: 0, inv: 0, clk: 0, imp: 0, pIng: 0 };
+  for (const q of MK_MARCAS) { if (marca && q !== marca) continue; for (const d of rango(a, b)) { const x = m[q].get(d); if (x) { t.n++; for (const k in x) t[k] += x[k]; } } }
+  return t;
+}
+const tiendasDe = (marca) => new Set(MK_MARCAS.filter((q) => !marca || q === marca).map((q) => MK_TIENDA[q]));
+
+// ---------- período ----------
+const PERIODOS = [['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes'], ['mesant', 'Mes pasado'], ['90', '90 días'], ['todo', 'Todo']];
+state.per = (() => { const p = LS.get('rk.per'); return PERIODOS.some((x) => x[0] === p) ? p : '30'; })();
+function aplicarPeriodo(p) {
+  state.per = p; const hoy = isoDay(new Date()), ayer = isoAdd(hoy, -1);
+  if (p === 'todo') { state.desde = ''; state.hasta = ''; }
+  else if (p === 'ayer') { state.desde = state.hasta = ayer; }
+  else if (p === 'mes') { state.desde = hoy.slice(0, 7) + '-01'; state.hasta = hoy; }
+  else if (p === 'mesant') { const f = isoAdd(hoy.slice(0, 7) + '-01', -1); state.desde = f.slice(0, 7) + '-01'; state.hasta = f; }
+  else if (p !== 'custom') { state.desde = isoAdd(ayer, 1 - Number(p)); state.hasta = ayer; }
+}
+aplicarPeriodo(state.per);
+const elegirPeriodo = (p) => { aplicarPeriodo(p); LS.set('rk.per', p); render(); };
+// período elegido y el anterior con el que se compara (null si no hay datos para comparar)
+function periodo() {
+  const D = diario(); const a = state.desde && state.desde > (D.min || '') ? state.desde : D.min, b = state.hasta && state.hasta < (D.max || '9') ? state.hasta : D.max;
+  if (!a || !b || a > b) return { a: state.desde || null, b: state.hasta || null, dias: [], pa: null, pb: null };
+  const dias = rango(a, b); let pa = null, pb = null;
+  if (state.per !== 'todo') {
+    if (state.per === 'mes' || state.per === 'mesant') {
+      const finAnt = isoAdd(a.slice(0, 7) + '-01', -1); pa = finAnt.slice(0, 7) + '-01'; pb = state.per === 'mesant' ? finAnt : isoAdd(pa, dias.length - 1); if (pb > finAnt) pb = finAnt;
+    } else { pb = isoAdd(a, -1); pa = isoAdd(pb, 1 - dias.length); }
+    if (pa < D.min) pa = pb = null;
+  }
+  return { a, b, dias, pa, pb };
+}
+const txtRango = (a, b) => a === b ? `${semana(a)} ${dm(a)}` : `${dm(a)} al ${dm(b)}`;
+// variación con flecha: bueno = 1 si subir es bueno, -1 si es malo, 0 neutro
+function delta(x, y, bueno) {
+  const s = el('span', 'dl'); if (y == null) return s;
+  if (!y || !isFinite(x / y)) { s.className = 'dl0'; s.textContent = x ? 'sin ventas antes' : ''; return s; }
+  const v = x / y - 1, r = Math.round(v * 1000) / 10; s.textContent = `${r > 0 ? '▲' : r < 0 ? '▼' : '='} ${Math.abs(r).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
+  if (bueno && r) s.classList.add((r > 0) === (bueno > 0) ? 'up' : 'dn'); return s;
+}
+function kpi(l, v, dlt, h, ir) {
+  const d = el(ir ? 'button' : 'div', 'kpi' + (ir ? ' go' : '')); if (ir) { d.type = 'button'; d.addEventListener('click', () => irA(ir)); }
+  d.append(el('span', 'l', l), el('span', 'v', v)); const p = el('span', 'h'); const c = dlt && dlt.textContent; if (c) p.append(dlt); if (h) p.append(document.createTextNode((c ? ' · ' : '') + h)); d.append(p); return d;
+}
+
+// ---------- agrupado por día, semana o mes ----------
+const lunes = (d) => { const w = new Date(d + 'T12:00:00').getDay(); return isoAdd(d, -((w + 6) % 7)); };
+const balde = (d, g) => g === 'mes' ? d.slice(0, 7) : g === 'sem' ? lunes(d) : d;
+const baldeTxt = (k, g) => g === 'mes' ? mesNom(k) : g === 'sem' ? 'semana del ' + dm(k) : `${semana(k)} ${dm(k)}`;
+const baldeEje = (k, g) => g === 'mes' ? k.slice(5) + '/' + k.slice(2, 4) : k.slice(8) + '/' + k.slice(5, 7);
+const granAuto = (n) => n <= 95 ? 'dia' : n <= 200 ? 'sem' : 'mes';
+function agrupar(dias, g) { const m = new Map(); for (const d of dias) { const k = balde(d, g); if (!m.has(k)) m.set(k, []); m.get(k).push(d); } return [...m].map(([k, ds]) => ({ k, a: ds[0], b: ds[ds.length - 1], n: ds.length })); }
+const eventosEn = (a, b) => (state.eventos || []).filter((e) => e.desde && e.hasta && e.desde <= b && e.hasta >= a).map((e) => e.nombre);
+
+// columnas o línea sobre un eje de tiempo. P: [{k,a,b}], vals: números, prev: comparación en la misma escala
+function serie(box, o) {
+  box.replaceChildren(); const { P, vals, g } = o;
+  if (!P.length || !vals.some((v) => v)) { box.append(el('p', 'note', o.vacio || 'Sin datos en estas fechas.')); return; }
+  const W = Math.max(260, box.clientWidth || 600), H = o.alto || 220, ml = 58, mr = 10, mt = 12, mb = 24;
+  const x = d3.scaleBand(P.map((p) => p.k), [ml, W - mr]).paddingInner(0.25).paddingOuter(0.1);
+  const y = d3.scaleLinear([0, Math.max(d3.max(vals) || 0, d3.max(o.prev || [0]) || 0) || 1], [H - mb, mt]).nice(4);
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', o.label);
+  const eje = o.eje || ((t) => !t ? '0' : t >= 1e6 ? (t / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : t >= 1e4 ? Math.round(t / 1e3).toLocaleString('es-AR') + ' mil' : fInt(t));
+  y.ticks(4).forEach((t) => { svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y(t)).attr('y2', y(t)).style('stroke', 'var(--grid)'); svg.append('text').attr('x', ml - 8).attr('y', y(t)).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 11).style('fill', 'var(--muted)').text(eje(t)); });
+  const paso = Math.max(1, Math.ceil(P.length / Math.max(2, Math.floor((W - ml - mr) / 58)))), cx = (i) => x(P[i].k) + x.bandwidth() / 2;
+  P.forEach((p, i) => { if (i % paso === 0) svg.append('text').attr('x', cx(i)).attr('y', H - 6).attr('text-anchor', 'middle').attr('font-size', 11).style('fill', 'var(--muted)').text(baldeEje(p.k, g)); });
+  const hl = svg.append('rect').attr('y', mt).attr('height', H - mt - mb).attr('width', x.step()).style('fill', 'var(--accent-soft)').style('display', 'none');
+  const col = o.color || 'var(--q1)';
+  if (o.linea) {
+    svg.append('path').attr('d', d3.line((_, i) => cx(i), (v) => y(v || 0)).defined((v) => v != null)(vals)).attr('fill', 'none').attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round').style('stroke', col);
+    if (vals.length === 1) svg.append('circle').attr('cx', cx(0)).attr('cy', y(vals[0])).attr('r', 4).style('fill', col);
+  } else {
+    const w = Math.min(24, x.bandwidth()), r = Math.min(4, w / 2);
+    vals.forEach((v, i) => { if (!v) return; const X = cx(i) - w / 2, h = H - mb - y(v), q = Math.min(r, h); svg.append('path').attr('d', `M${X},${H - mb}v${-(h - q)}q0,${-q} ${q},${-q}h${w - 2 * q}q${q},0 ${q},${q}v${h - q}z`).style('fill', col); });
+  }
+  if (o.prev) svg.append('path').attr('d', d3.line((_, i) => cx(i), (v) => y(v || 0))(o.prev.slice(0, P.length))).attr('fill', 'none').attr('stroke-width', 2).style('stroke', 'var(--muted)').style('opacity', 0.75);
+  const tip = el('div', 'tip'); tip.hidden = true; box.append(tip); let act = -1;
+  const ver = (ev) => {
+    const px = d3.pointer(ev, svg.node())[0], i = Math.max(0, Math.min(P.length - 1, Math.floor((px - x(P[0].k) + (x.step() - x.bandwidth()) / 2) / x.step()))); act = i;
+    hl.attr('x', cx(i) - x.step() / 2).style('display', null);
+    tip.replaceChildren(el('div', 't1', baldeTxt(P[i].k, g)), ...o.tip(i).map((t) => el('div', '', t)), ...eventosEn(P[i].a, P[i].b).map((n) => el('div', 't1', 'Evento: ' + n))); tip.hidden = false;
+    const k = box.clientWidth / W; let tx = cx(i) * k + 14; if (tx + tip.offsetWidth > box.clientWidth) tx = Math.max(0, cx(i) * k - tip.offsetWidth - 14); tip.style.left = tx + 'px'; tip.style.top = '6px';
+  };
+  svg.on('pointermove', ver).on('pointerdown', ver).on('pointerleave', () => { tip.hidden = true; hl.style('display', 'none'); });
+  if (o.clic) svg.style('cursor', 'pointer').on('click', () => { if (act >= 0) o.clic(P[act]); });
+}
+const chipsDe = (id, ops, sel, fn) => mkChips(id, ops, sel, fn);
+// fila de tabla: textos o nodos; la primera celda a la izquierda, el resto numérico
+function fila(celdas, clase, clic) {
+  const tr = el('tr', clase || ''); celdas.forEach((c, i) => { const td = el('td', i ? 'r num' : ''); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); });
+  if (clic) { tr.classList.add('clk'); tr.tabIndex = 0; tr.addEventListener('click', clic); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clic(); } }); }
+  return tr;
+}
+function barra(txt, share, sub) { const d = el('div'); d.append(el('span', 'tipo', txt)); if (sub) d.append(el('small', 'subt', sub)); const b = el('div', 'qbar'), i = el('i'); i.style.width = Math.max(0, Math.min(100, share * 100)) + '%'; i.style.background = 'var(--accent)'; b.append(i); d.append(b); return d; }
+const vaciaFila = (n, t) => { const tr = el('tr'), td = el('td', 'empty', t); td.colSpan = n; tr.append(td); return tr; };
+function topSku(L, n) {
+  const m = new Map(); for (const l of L) { let s = m.get(l.sku); if (!s) { s = { sku: l.sku, tit: '', i: 0, u: 0 }; m.set(l.sku, s); } if (!s.tit && l.titulo) s.tit = l.titulo; s.i += l.ingresos; s.u += l.unidades; }
+  return [...m.values()].sort((a, b) => b.i - a.i).slice(0, n);
+}
+function filasSku(L, n, tot) { const T = topSku(L, n); return T.length ? T.map((s) => fila([barra(s.sku, tot ? s.i / tot : 0, s.tit), fInt(s.u), fCorta(s.i), tot ? fPct(s.i / tot) : '—'], '', () => { state.cuota = 'todas'; irA('sku'); setQuery(s.sku); })) : [vaciaFila(4, 'Sin ventas.')]; }
+function filasEnvio(L, n) {
+  const m = d3.rollups(L, (v) => d3.sum(v, (l) => l.ingresos), envKey).sort((a, b) => b[1] - a[1]), t = d3.sum(m, (x) => x[1]);
+  return m.length ? m.slice(0, n).map(([e, i]) => fila([barra(e, t ? i / t : 0), fCorta(i), t ? fPct(i / t) : '—'])) : [vaciaFila(3, 'Sin ventas.')];
+}
+
+// ---------- navegación ----------
+const VISTAS = { inicio: 'Inicio', hist: 'Histórico por día', canales: 'Canales', sku: 'Productos', envio: 'Envíos', mkt: 'Tráfico y campañas', din: 'Ventas y marketing', stock: 'Stock y proyección', eventos: 'Eventos', datos: 'Fuentes de datos' };
+const CON_PERIODO = new Set(['inicio', 'canales', 'sku', 'envio', 'mkt', 'din']);
+function irA(t) { showTab(t); try { history.replaceState(null, '', '#' + t); } catch (e) {} window.scrollTo(0, 0); }
+function drawVista() {
+  if (!state.lineas) return;
+  const P = periodo(); $id('per-bar').hidden = !CON_PERIODO.has(tabActual); poner('titulo', VISTAS[tabActual]);
+  chipsDe('per-chips', PERIODOS, state.per, elegirPeriodo);
+  poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === isoDay(new Date()) ? ' (hoy en curso)' : '') + (P.pa && ['inicio', 'canales', 'din'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : 'Sin datos en estas fechas');
+  const ult = [state.sync && state.sync.at, state.vtSync && state.vtSync.at, state.tnSync && state.tnSync.at].filter(Boolean).sort().pop(); poner('act-txt', ult ? 'Datos actualizados: ' + fechaHora(ult) : '');
+  if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt();
+}
+let vtT; window.addEventListener('resize', () => { clearTimeout(vtT); vtT = setTimeout(drawVista, 150); });
+
+// aviso cuando el Excel no llega hasta el final del período
+function avisoExcel(P) {
+  const M = excelMax(); if (!P.dias.length || !M || M >= P.b) return '';
+  return `Los canales que salen del Excel de Pedidos (Fravega, Provincia, BNA y demás) tienen datos hasta el ${dm(M)}. ${M < P.a ? 'No hay ventas suyas en este período.' : 'Los días siguientes no los incluyen, así que la comparación queda por debajo de lo real.'}`;
+}
+function drawEvol(box, P, canales, alto) {
+  const g = granAuto(P.dias.length), B = agrupar(P.dias, g), S = B.map((p) => sumar(p.a, p.b, canales));
+  // el período anterior se dibuja solo por día, alineado día contra día
+  const prev = g === 'dia' && P.pa ? rango(P.pa, P.pb).slice(0, B.length).map((d) => sumar(d, d, canales)) : null;
+  serie(box, { P: B, g, vals: S.map((s) => s.i), prev: prev && prev.some((s) => s.i) ? prev.map((s) => s.i) : null, alto, label: 'Ingresos por ' + (g === 'dia' ? 'día' : g === 'sem' ? 'semana' : 'mes'), clic: g === 'dia' ? (p) => verDia(p.k) : null,
+    tip: (i) => [`Ingresos: ${fARS(S[i].i)}`, `${fInt(S[i].v)} ventas · ${fInt(S[i].u)} unidades`].concat(prev && prev[i] ? [`Período anterior: ${fARS(prev[i].i)}`] : []) });
+  return !!prev;
+}
+const leyendaComp = (id, si) => { const mk = (c, t) => { const s = el('span'), i = el('i', 'sw'); i.style.background = c; s.append(i, document.createTextNode(t)); return s; }; $id(id).replaceChildren(...(si ? [mk('var(--q1)', 'Este período'), mk('var(--muted)', 'Período anterior')] : [])); };
+
+// ---------- Inicio ----------
+function drawInicio(P) {
+  const T = sumar(P.a, P.b), A = P.pa ? sumar(P.pa, P.pb) : null, M = sumarMk(P.a, P.b), MA = P.pa ? sumarMk(P.pa, P.pb) : null;
+  const ti = tiendasDe(null), tt = sumar(P.a, P.b, ti), ta = P.pa ? sumar(P.pa, P.pb, ti) : null, q = (o, k) => o ? k(o) : null;
+  poner('in-ing', fM(T.i)); const h = $id('in-ing-h'); h.replaceChildren(delta(T.i, A && A.i, 1), document.createTextNode(A ? ` antes ${fM(A.i)}` : '')); poner('in-ing-d', P.dias.length > 1 ? `${fM(T.i / P.dias.length)} por día en promedio` : '');
+  leyendaComp('in-leg', drawEvol($id('c-in'), P, null, 230));
+  const eA = P.pa ? eventosEn(P.pa, P.pb) : [], eB = P.dias.length ? eventosEn(P.a, P.b) : [], dif = [...new Set(eA)].filter((e) => !eB.includes(e)), dif2 = [...new Set(eB)].filter((e) => P.pa && !eA.includes(e));
+  const av = [dif.length ? `Ojo al comparar: el período anterior incluye ${dif.join(' y ')}.` : '', dif2.length ? `Este período incluye ${dif2.join(' y ')} y el anterior no.` : '', avisoExcel(P)].filter(Boolean).join(' '); $id('in-aviso').hidden = !av; poner('in-aviso', av);
+  const pd = (o) => o.u + o.dev ? o.dev / (o.u + o.dev) : 0;
+  $id('in-kpis').replaceChildren(
+    kpi('Ventas', fInt(T.v), delta(T.v, A && A.v, 1), '', 'hist'),
+    kpi('Unidades', fInt(T.u), delta(T.u, A && A.u, 1), '', 'sku'),
+    kpi('Ticket promedio', T.v ? fARS(T.i / T.v) : '—', T.v ? delta(T.i / T.v, q(A, (o) => o.v ? o.i / o.v : 0), 1) : null, '', 'canales'),
+    kpi('Devoluciones', fPct(pd(T)), delta(pd(T), q(A, pd), -1), `${fInt(T.dev)} u.${P.b && P.b > isoAdd(isoDay(new Date()), -30) ? ', pueden sumarse más' : ''}`, 'sku'));
+  const mkSin = !M.n;
+  $id('in-mk').replaceChildren(
+    kpi('Ventas de las dos tiendas', fM(tt.i), delta(tt.i, ta && ta.i, 1), T.i ? `${fPct(tt.i / T.i)} del total` : '', 'din'),
+    kpi('Sesiones', mkSin ? '—' : fInt(M.ses), mkSin ? null : delta(M.ses, MA && MA.n ? MA.ses : null, 1), mkSin ? 'Cargá Marketing en Fuentes de datos' : '', 'mkt'),
+    kpi('Conversión', mkSin || !M.ses ? '—' : f2(tt.v / M.ses), mkSin || !M.ses ? null : delta(tt.v / M.ses, MA && MA.ses ? ta.v / MA.ses : null, 1), 'pedidos sobre sesiones', 'din'),
+    kpi('Inversión Google Ads', M.inv ? fCorta(M.inv) : '—', M.inv ? delta(M.inv, MA && MA.n ? MA.inv : null, 0) : null, M.inv && tt.i ? `${fPct(M.inv / tt.i)} de lo vendido en las tiendas` : '', 'din'));
+  const cs = [...T.c].filter((x) => x[1].i || x[1].u).sort((a, b) => b[1].i - a[1].i);
+  $id('t-in-can').replaceChildren(...(cs.length ? cs.map(([c, o]) => fila([barra(c, T.i ? o.i / T.i : 0), fInt(o.v), fCorta(o.i), T.i ? fPct(o.i / T.i) : '—', delta(o.i, A ? ((A.c.get(c) || {}).i || 0) : null, 1)], '', () => { canalDet = c; irA('canales'); })) : [vaciaFila(5, 'Sin ventas en estas fechas.')]));
+  const L = lineasDe(P.a, P.b); $id('t-in-sku').replaceChildren(...filasSku(L, 8, T.i)); $id('t-in-env').replaceChildren(...filasEnvio(L, 6));
+}
+
+// ---------- Canales ----------
+let canalDet = null;
+function drawCanales(P) {
+  const T = sumar(P.a, P.b), A = P.pa ? sumar(P.pa, P.pb) : null, cs = [...T.c].filter((x) => x[1].i || x[1].u).sort((a, b) => b[1].i - a[1].i);
+  if (!cs.length) { $id('can-det').hidden = true; $id('t-can').replaceChildren(vaciaFila(8, 'Sin ventas en estas fechas.')); return; }
+  $id('can-det').hidden = false; if (!T.c.has(canalDet)) canalDet = cs[0][0];
+  const pd = (o) => o.u + o.dev ? o.dev / (o.u + o.dev) : 0;
+  $id('t-can').replaceChildren(...cs.map(([c, o]) => fila([barra(c, T.i ? o.i / T.i : 0), fInt(o.v), fInt(o.u), fCorta(o.i), T.i ? fPct(o.i / T.i) : '—', delta(o.i, A ? ((A.c.get(c) || {}).i || 0) : null, 1), o.v ? fARS(o.i / o.v) : '—', c === 'Tienda Randers' ? '—' : fPct(pd(o))], c === canalDet ? 'sel' : '', () => { canalDet = c; drawCanales(P); $id('can-det').scrollIntoView({ block: 'start' }); })));
+  const c = canalDet, o = T.c.get(c), a = A ? A.c.get(c) || { i: 0, u: 0, v: 0, dev: 0 } : null, solo = new Set([c]);
+  poner('can-tit', c); const M = excelMax();
+  poner('can-nota', CANAL_API.has(c) ? 'Sale directo de la API.' : `Sale del Excel de Pedidos, con datos hasta el ${M ? dm(M) : '—'}.`);
+  const marca = MK_MARCAS.find((q) => MK_TIENDA[q] === c), mk = marca ? sumarMk(P.a, P.b, marca) : null, mka = marca && P.pa ? sumarMk(P.pa, P.pb, marca) : null;
+  const K = [kpi('Ingresos', fM(o.i), delta(o.i, a && a.i, 1), a ? `antes ${fM(a.i)}` : ''), kpi('Ventas', fInt(o.v), delta(o.v, a && a.v, 1), ''), kpi('Unidades', fInt(o.u), delta(o.u, a && a.u, 1), ''), kpi('Ticket promedio', o.v ? fARS(o.i / o.v) : '—', o.v && a && a.v ? delta(o.i / o.v, a.i / a.v, 1) : null, '')];
+  if (mk && mk.n) K.push(kpi('Sesiones', fInt(mk.ses), delta(mk.ses, mka && mka.n ? mka.ses : null, 1), '', 'mkt'), kpi('Conversión', f2(mk.ses ? o.v / mk.ses : null), mka && mka.ses ? delta(o.v / mk.ses, a.v / mka.ses, 1) : null, 'pedidos sobre sesiones', 'din'));
+  if (mk && mk.inv) K.push(kpi('Inversión Google Ads', fCorta(mk.inv), delta(mk.inv, mka && mka.n ? mka.inv : null, 0), o.i ? `${fPct(mk.inv / o.i)} de lo vendido` : '', 'din'));
+  $id('can-kpis').replaceChildren(...K);
+  leyendaComp('can-leg', drawEvol($id('c-can'), P, solo, 220));
+  const L = lineasDe(P.a, P.b, c); $id('t-can-sku').replaceChildren(...filasSku(L, 10, o.i)); $id('t-can-env').replaceChildren(...filasEnvio(L, 8));
+}
+$id('b-can-sku').addEventListener('click', () => { state.canalSel = new Set([canalDet]); state.envioSel = null; render(); irA('sku'); });
+
+// ---------- Ventas y marketing ----------
+let dinMarca = null, dinG = null, dinFilas = [];
+function dinCalc(a, b) {
+  const v = sumar(a, b, tiendasDe(dinMarca)), m = sumarMk(a, b, dinMarca);
+  return { i: v.i, v: v.v, m, ses: m.ses, inv: m.inv, conv: m.ses ? v.v / m.ses : null, peso: v.i ? m.inv / v.i : null, mer: m.inv ? v.i / m.inv : null, tk: v.v ? v.i / v.v : null, roas: m.inv ? m.pIng / m.inv : null, cps: m.clk ? m.inv / m.clk : null };
+}
+function drawDin(P) {
+  chipsDe('din-marcas', [[null, 'Las dos'], ...MK_MARCAS.map((m) => [m, m])], dinMarca, (k) => { dinMarca = k; drawVista(); });
+  const g = dinG || granAuto(P.dias.length); chipsDe('din-g', [['dia', 'Por día'], ['sem', 'Por semana'], ['mes', 'Por mes']], g, (k) => { dinG = k; drawVista(); });
+  const X = dinCalc(P.a, P.b), Y = P.pa ? dinCalc(P.pa, P.pb) : null, hay = X.m.n > 0, hayA = Y && Y.m.n > 0;
+  poner('din-nota', !MK.docs.size ? 'Falta cargar el historial de marketing: andá a Fuentes de datos y tocá "Actualizar marketing". Mientras tanto se ven solo las ventas.' : 'Ventas reales de las tiendas (VTEX y Tiendanube) contra tráfico e inversión de Google Ads. Falta sumar la inversión de Meta, así que el costo publicitario total es mayor.');
+  $id('din-kpis').replaceChildren(
+    kpi('Ventas de la tienda', fM(X.i), delta(X.i, Y && Y.i, 1), ''), kpi('Pedidos', fInt(X.v), delta(X.v, Y && Y.v, 1), ''),
+    kpi('Sesiones', hay ? fInt(X.ses) : '—', hay ? delta(X.ses, hayA ? Y.ses : null, 1) : null, ''), kpi('Conversión', f2(X.conv), X.conv != null ? delta(X.conv, hayA ? Y.conv : null, 1) : null, 'pedidos sobre sesiones'),
+    kpi('Inversión Google Ads', X.inv ? fCorta(X.inv) : '—', X.inv ? delta(X.inv, hayA ? Y.inv : null, 0) : null, X.cps ? `${fARS(X.cps)} por clic` : ''),
+    kpi('Inversión sobre ventas', X.inv ? fPct(X.peso) : '—', X.inv ? delta(X.peso, hayA && Y.inv ? Y.peso : null, -1) : null, X.mer ? `$ ${f1d(X.mer)} vendidos por cada $ 1` : ''));
+  const B = agrupar(P.dias, g), F = B.map((p) => ({ p, ...dinCalc(p.a, p.b) })); dinFilas = F.map((f) => ({ ...f, g }));
+  const tip = (i) => { const f = F[i]; return [`Ventas: ${fARS(f.i)} · ${fInt(f.v)} pedidos`, `Sesiones: ${f.m.n ? fInt(f.ses) : 'sin datos'}`, `Conversión: ${f2(f.conv)}`, `Inversión: ${f.inv ? fARS(f.inv) : 'sin datos'}`]; };
+  serie($id('c-d1'), { P: B, g, vals: F.map((f) => f.i), tip, alto: 170, label: 'Ventas de la tienda' });
+  serie($id('c-d2'), { P: B, g, vals: F.map((f) => f.inv), tip, alto: 170, color: 'var(--q6)', label: 'Inversión en Google Ads', vacio: 'Sin inversión de Google Ads registrada para esta marca y fechas.' });
+  serie($id('c-d3'), { P: B, g, vals: F.map((f) => f.ses), tip, alto: 170, color: 'var(--q3)', label: 'Sesiones' });
+  serie($id('c-d4'), { P: B, g, vals: F.map((f) => f.conv), tip, alto: 170, linea: true, color: 'var(--q12)', eje: (t) => (t * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%', label: 'Conversión' });
+  $id('t-din').replaceChildren(...(F.length ? F.map((f, i) => ({ f, ant: F[i - 1] })).reverse().map(({ f, ant }) => { const ev = eventosEn(f.p.a, f.p.b); const n = el('div'); n.append(el('span', 'tipo', baldeTxt(f.p.k, g))); if (ev.length) n.append(el('small', 'subt', ev.join(', '))); return fila([n, fCorta(f.i), delta(f.i, ant ? ant.i : null, 1), fInt(f.v), f.tk ? fARS(f.tk) : '—', f.m.n ? fInt(f.ses) : '—', f2(f.conv), f.inv ? fCorta(f.inv) : '—', f.inv && f.i ? fPct(f.peso) : '—', f1d(f.roas)], '', g === 'dia' ? () => verDia(f.p.k) : null); }) : [vaciaFila(10, 'Sin datos en estas fechas.')]));
+}
+const csvNum = (x, n) => x == null || !isFinite(x) ? '' : x.toFixed(n || 0).replace('.', ',');
+$id('b-din-csv').addEventListener('click', () => {
+  const t = [['Desde', 'Hasta', 'Ventas $', 'Pedidos', 'Ticket', 'Sesiones', 'Conversión %', 'Inversión Google Ads', 'Inversión / ventas %', 'ROAS Google Ads', 'Eventos']].concat(dinFilas.map((f) => [f.p.a, f.p.b, csvNum(f.i), f.v, csvNum(f.tk), f.m.n ? f.ses : '', csvNum(f.conv && f.conv * 100, 2), f.m.n ? csvNum(f.inv) : '', csvNum(f.inv && f.peso ? f.peso * 100 : null, 2), csvNum(f.roas, 2), clean(eventosEn(f.p.a, f.p.b).join(', '))])).map((a) => a.join('\t')).join('\n');
+  saveCSV(t, 'ventas y marketing ' + (dinMarca || 'las dos tiendas'), 'din-msg', 'din-box');
+});
+
+// ---------- Histórico ----------
+let histG = 'dia', histMes = null, histMet = 'i', histDia = null, histF = { F: [], C: [] };
+function verDia(d) { histDia = d; histMes = d.slice(0, 7); histG = 'dia'; irA('hist'); }
+function drawHist() {
+  const D = diario(); if (!D.min) { $id('hist-dia').hidden = true; $id('t-hist-h').replaceChildren(); $id('t-hist').replaceChildren(vaciaFila(1, 'Todavía no hay ventas cargadas.')); return; }
+  const meses = [...new Set(rango(D.min, D.max).map((d) => d.slice(0, 7)))].reverse(); if (histMes !== 'todos' && !meses.includes(histMes)) histMes = meses[0];
+  const sel = $id('hist-mes'); sel.replaceChildren(...[['todos', 'Todos los meses'], ...meses.map((m) => [m, mesNom(m)])].map(([k, t]) => { const o = el('option', '', t); o.value = k; return o; })); sel.value = histMes; $id('hist-mes-l').hidden = histG !== 'dia';
+  chipsDe('hist-g', [['dia', 'Por día'], ['sem', 'Por semana'], ['mes', 'Por mes']], histG, (k) => { histG = k; drawHist(); });
+  chipsDe('hist-met', [['i', 'Ingresos'], ['v', 'Ventas'], ['u', 'Unidades']], histMet, (k) => { histMet = k; drawHist(); });
+  const fd = $id('hist-fecha'); fd.min = D.min; fd.max = D.max; fd.value = histDia || '';
+  const dias = rango(D.min, D.max).filter((d) => histG !== 'dia' || histMes === 'todos' || d.startsWith(histMes));
+  const B = agrupar(dias, histG), F = B.map((p) => ({ p, s: sumar(p.a, p.b), m: sumarMk(p.a, p.b) })).reverse(), tot = sumar(dias[0], dias[dias.length - 1]), totM = sumarMk(dias[0], dias[dias.length - 1]);
+  const C = [...tot.c].filter((x) => x[1].v).sort((a, b) => b[1].i - a[1].i).map((x) => x[0]), hoy = isoDay(new Date()); histF = { F, C, g: histG };
+  const val = histMet === 'i' ? fCorta : fInt, pd = (o) => o.u + o.dev ? fPct(o.dev / (o.u + o.dev)) : '—';
+  const cab = el('tr'); ['Fecha', 'Ingresos', 'Ventas', 'Unidades', 'Ticket', 'Devol.', 'Sesiones', 'Inv. Google', ...C].forEach((t, i) => cab.append(el('th', i ? 'r' : '', t))); $id('t-hist-h').replaceChildren(cab);
+  const celdas = (s, m) => [fCorta(s.i), fInt(s.v), fInt(s.u), s.v ? fARS(s.i / s.v) : '—', pd(s), m.n ? fInt(m.ses) : '—', m.inv ? fCorta(m.inv) : '—'];
+  $id('t-hist').replaceChildren(fila(['Total', ...celdas(tot, totM), ...C.map((c) => val(tot.c.get(c)[histMet]))], 'tot'), ...F.map(({ p, s, m }) => {
+    const n = el('div'); n.append(el('span', 'tipo', baldeTxt(p.k, histG))); const sub = (p.b === hoy ? ['en curso'] : []).concat(eventosEn(p.a, p.b)); if (sub.length) n.append(el('small', 'subt', sub.join(' · ')));
+    return fila([n, ...celdas(s, m), ...C.map((c) => { const y = s.c.get(c); return y && y.v ? val(y[histMet]) : sinDato(c, p.a) && sinDato(c, p.b) ? '—' : '0'; })], histG === 'dia' && p.k === histDia ? 'sel' : '', histG === 'dia' ? () => { histDia = p.k; drawHist(); $id('hist-dia').scrollIntoView({ block: 'start' }); } : histG === 'mes' ? () => { histMes = p.k; histG = 'dia'; drawHist(); } : null);
+  }));
+  poner('hist-nota', histG === 'dia' ? 'Tocá un día para ver el detalle. "—" es que no hay datos de ese canal para esa fecha; "0" es que no vendió.' : histG === 'mes' ? 'Tocá un mes para ver sus días. "—" es que no hay datos.' : '"—" es que no hay datos.');
+  drawDia();
+}
+function drawDia() {
+  const D = diario(), box = $id('hist-dia'); box.hidden = !histDia; if (!histDia) return;
+  const d = histDia, s = sumar(d, d), ant = isoAdd(d, -7), a = ant >= D.min ? sumar(ant, ant) : null, m = sumarMk(d, d), ti = sumar(d, d, tiendasDe(null)), L = lineasDe(d, d);
+  poner('dia-tit', new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+  const ev = eventosEn(d, d); poner('dia-sub', (a ? `Comparado con el ${semana(ant)} ${dm(ant)}.` : 'Sin datos de la semana anterior para comparar.') + (ev.length ? ' Evento: ' + ev.join(', ') + '.' : '') + (d === isoDay(new Date()) ? ' El día está en curso.' : ''));
+  $id('b-dia-ant').disabled = d <= D.min; $id('b-dia-sig').disabled = d >= D.max;
+  $id('dia-kpis').replaceChildren(kpi('Ingresos', fCorta(s.i), delta(s.i, a && a.i, 1), ''), kpi('Ventas', fInt(s.v), delta(s.v, a && a.v, 1), ''), kpi('Unidades', fInt(s.u), delta(s.u, a && a.u, 1), ''), kpi('Ticket promedio', s.v ? fARS(s.i / s.v) : '—', s.v && a && a.v ? delta(s.i / s.v, a.i / a.v, 1) : null, ''),
+    kpi('Sesiones de las tiendas', m.n ? fInt(m.ses) : '—', null, m.ses ? `${f2(ti.v / m.ses)} de conversión` : ''), kpi('Inversión Google Ads', m.inv ? fCorta(m.inv) : '—', null, m.inv && ti.i ? `${fPct(m.inv / ti.i)} de lo vendido en las tiendas` : ''));
+  const cs = [...s.c].filter((x) => x[1].v).sort((x, y) => y[1].i - x[1].i);
+  $id('t-dia-can').replaceChildren(...(cs.length ? cs.map(([c, o]) => fila([barra(c, s.i ? o.i / s.i : 0), fInt(o.v), fCorta(o.i), delta(o.i, a ? ((a.c.get(c) || {}).i || 0) : null, 1)])) : [vaciaFila(4, 'Sin ventas ese día.')]));
+  $id('t-dia-sku').replaceChildren(...filasSku(L, 10, s.i)); $id('t-dia-env').replaceChildren(...filasEnvio(L, 8));
+  const cam = []; for (const q of MK_MARCAS) { const doc = MK.docs.get(mkId(q, d.slice(0, 7))); for (const t of (doc && doc.pauta) || []) { const r = JSON.parse(t); if (r[0] === d) cam.push(fila([barra(r[1], m.inv ? r[2] / m.inv : 0, q), fCorta(r[2]), fInt(r[3]), fCorta(r[6])])); } }
+  $id('t-dia-cam').replaceChildren(...(cam.length ? cam : [vaciaFila(4, 'Sin campañas de Google Ads registradas ese día.')]));
+}
+$id('hist-mes').addEventListener('change', (e) => { histMes = e.target.value; drawHist(); });
+$id('hist-fecha').addEventListener('change', (e) => { if (e.target.value) { histDia = e.target.value; histMes = histDia.slice(0, 7); histG = 'dia'; drawHist(); } });
+$id('b-dia-ant').addEventListener('click', () => { histDia = isoAdd(histDia, -1); histMes = histDia.slice(0, 7); drawHist(); });
+$id('b-dia-sig').addEventListener('click', () => { histDia = isoAdd(histDia, 1); histMes = histDia.slice(0, 7); drawHist(); });
+$id('b-dia-x').addEventListener('click', () => { histDia = null; drawHist(); });
+$id('b-hist-csv').addEventListener('click', () => {
+  const { F, C, g } = histF; const t = [['Desde', 'Hasta', 'Ingresos', 'Ventas', 'Unidades', 'Unidades devueltas', 'Sesiones', 'Inversión Google Ads', ...C.flatMap((c) => [c + ' $', c + ' ventas', c + ' unid.'])]].concat(F.map(({ p, s, m }) => [p.a, p.b, csvNum(s.i), s.v, s.u, s.dev, m.n ? m.ses : '', m.n ? csvNum(m.inv) : '', ...C.flatMap((c) => { const y = s.c.get(c); return y && y.v ? [csvNum(y.i), y.v, y.u] : sinDato(c, p.a) && sinDato(c, p.b) ? ['', '', ''] : [0, 0, 0]; })])).map((a) => a.join('\t')).join('\n');
+  saveCSV(t, 'historico por ' + ({ dia: 'dia', sem: 'semana', mes: 'mes' })[g], 'hist-msg', 'hist-box');
 });
 
 render();
