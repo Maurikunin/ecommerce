@@ -5,6 +5,7 @@
 //   GET  /                       página de estado (no muestra datos de ventas)
 //   GET  /auth/start?k=CLAVE     autoriza tu cuenta de vendedor de Mercado Libre
 //   GET  /auth/callback          Mercado Libre vuelve acá con el código
+//   GET  /auth/google/start?k=CLAVE   autoriza tu usuario de Google para leer Analytics
 //   POST /mcp/CLAVE              endpoint MCP que agregás en Claude como conector
 //
 // Variables (wrangler.toml) y secretos (npx wrangler secret put …):
@@ -13,6 +14,7 @@
 //   VTEX_ACCOUNT      nombre de la cuenta VTEX (lo que va antes de .myvtex.com)
 //   VTEX_APP_KEY      App Key de la clave de API de VTEX             (secreto)
 //   VTEX_APP_TOKEN    App Token de la clave de API de VTEX           (secreto)
+//   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   credencial OAuth para leer Analytics con tu usuario (el segundo, secreto)
 //   GOOGLE_SA_KEY     archivo JSON de la cuenta de servicio de Google (secreto): Google Ads y Analytics
 //   GOOGLE_ADS_CUSTOMER_ID / GOOGLE_ADS_LOGIN_ID   cuenta de Google Ads y, si hay, la cuenta administradora
 //   GA4_PROPIEDADES   propiedades de Analytics por marca, ej. "Randers:123456,Bebesit:654321"
@@ -38,6 +40,8 @@ export default {
       if (url.pathname === '/' && req.method === 'GET') return statusPage(env);
       if (url.pathname === '/auth/start') return authStart(url, env);
       if (url.pathname === '/auth/callback') return authCallback(url, env);
+      if (url.pathname === '/auth/google/start') return googleStart(url, env);
+      if (url.pathname === '/auth/google/callback') return googleCallback(url, env);
       if (url.pathname.startsWith('/mcp/')) {
         const key = url.pathname.slice(5);
         if (!env.MCP_KEY || !safeEqual(key, env.MCP_KEY)) return new Response('Not found', { status: 404 });
@@ -539,10 +543,51 @@ function kpiPauta({ impresiones, clics, inversion, conversiones, ingresos }) {
   const n = (v) => Number(v) || 0; const i = n(impresiones), c = n(clics), g = n(inversion), k = n(conversiones), v = n(ingresos);
   return { impresiones: i, clics: c, inversion: round2(g), conversiones: round2(k), ingresos: round2(v), ctr: i ? round2(c / i * 100) : null, cpc: c ? round2(g / c) : null, cpm: i ? round2(g / i * 1000) : null, cpa: k ? round2(g / k) : null, roas: g ? round2(v / g) : null };
 }
+// Analytics con el usuario de Google que lo autoriza: sirve cuando no se puede dar acceso a la cuenta de servicio.
+// Pide un solo permiso, el de lectura de Analytics.
+const GA_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+const googleRedirect = (url) => url.origin + '/auth/google/callback';
+async function googleStart(url, env) {
+  if (!safeEqual(url.searchParams.get('k') || '', env.MCP_KEY || '')) return html('Falta la clave', '<p>Abrí este enlace con <code>?k=TU_MCP_KEY</code> al final.</p>', 403);
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return html('Falta la credencial de Google', '<p>Cargá <code>GOOGLE_CLIENT_ID</code> y <code>GOOGLE_CLIENT_SECRET</code> como secretos en Cloudflare.</p>', 400);
+  const state = crypto.randomUUID();
+  await env.KV.put('google_state', state, { expirationTtl: 600 });
+  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const q = { response_type: 'code', client_id: env.GOOGLE_CLIENT_ID.trim(), redirect_uri: googleRedirect(url), scope: GA_SCOPE, access_type: 'offline', prompt: 'consent', state };
+  for (const k of Object.keys(q)) u.searchParams.set(k, q[k]);
+  return Response.redirect(u.toString(), 302);
+}
+async function googleOAuth(env, params) {
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID.trim(), client_secret: env.GOOGLE_CLIENT_SECRET.trim(), ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new ToolError('Google rechazó la autorización: ' + (j.error_description || j.error || r.status) + '. Repetila en /auth/google/start.');
+  return j;
+}
+async function googleCallback(url, env) {
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state') || '';
+  const saved = await env.KV.get('google_state');
+  if (!saved || !safeEqual(state, saved)) return html('El enlace venció', '<p>Pasaron más de 10 minutos o el enlace no es el último. Volvé a abrir <code>/auth/google/start?k=…</code>.</p>', 400);
+  if (!code) return html('Autorización cancelada', `<p>Google no devolvió el código: <b>${esc(url.searchParams.get('error') || 'sin detalle')}</b>.</p>`, 400);
+  await env.KV.delete('google_state');
+  let j; try { j = await googleOAuth(env, { grant_type: 'authorization_code', code, redirect_uri: googleRedirect(url) }); } catch (e) { return html('No se pudo conectar', `<p>${esc(e.message)}</p>`, 400); }
+  if (!String(j.scope || '').split(' ').includes(GA_SCOPE) || !j.refresh_token) return html('Falta el permiso', '<p>Volvé a intentar y dejá marcado el permiso para ver los datos de Google Analytics.</p>', 400);
+  await env.KV.put('google_refresh', j.refresh_token); GA_REFRESH = j.refresh_token; G_TOK.delete(GA_SCOPE);
+  return html('Analytics conectado', '<p>Listo: el tablero ya puede leer Google Analytics con tu usuario (solo lectura).</p><p>Ya podés cerrar esta pestaña.</p>');
+}
+let GA_REFRESH = null;
 const G_TOK = new Map();
 async function googleToken(env, scope) {
   const m = G_TOK.get(scope); if (m && Date.now() < m.vence) return m.token;
-  if (!env.GOOGLE_SA_KEY) throw new ToolError('Falta conectar Google: cargá el secreto GOOGLE_SA_KEY en Cloudflare (LEEME, "Pauta").');
+  if (scope === GA_SCOPE && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+    if (!GA_REFRESH) GA_REFRESH = await env.KV.get('google_refresh');
+    if (GA_REFRESH) {
+      let j; try { j = await googleOAuth(env, { grant_type: 'refresh_token', refresh_token: GA_REFRESH }); } catch (e) { GA_REFRESH = null; throw e; }
+      G_TOK.set(scope, { token: j.access_token, vence: Date.now() + ((j.expires_in || 3600) - 120) * 1000 });
+      return j.access_token;
+    }
+    if (!env.GOOGLE_SA_KEY) throw new ToolError('Falta autorizar Analytics: abrí TU_URL/auth/google/start?k=TU_MCP_KEY.');
+  }
+  if (!env.GOOGLE_SA_KEY) throw new ToolError('Falta conectar Google: cargá en Cloudflare la credencial (LEEME, "Pauta").');
   let k; try { k = JSON.parse(env.GOOGLE_SA_KEY); } catch (e) { k = null; }
   if (!k || !k.client_email || !k.private_key) throw new ToolError('GOOGLE_SA_KEY no es válido: pegá el contenido completo del archivo JSON de la cuenta de servicio.');
   const now = Math.floor(Date.now() / 1000), txt = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
@@ -615,7 +660,7 @@ async function analytics(env, args) {
   const mets = ['sessions', 'totalUsers', 'newUsers', 'engagedSessions', 'addToCarts', 'checkouts', 'transactions', 'purchaseRevenue'];
   const nombres = { date: 'fecha', sessionDefaultChannelGroup: 'canal', sessionSourceMedium: 'fuente_medio', sessionCampaignName: 'campana', sessions: 'sesiones', totalUsers: 'usuarios', newUsers: 'usuarios_nuevos', engagedSessions: 'sesiones_con_interaccion', addToCarts: 'agregados_al_carrito', checkouts: 'inicios_de_compra', transactions: 'compras', purchaseRevenue: 'ingresos' };
   const offset = Math.max(0, parseInt((args && args.offset) || 0, 10) || 0), limit = 1000;
-  const r = await googlePost(env, 'https://www.googleapis.com/auth/analytics.readonly', `${GA4_API}/properties/${p[1]}:runReport`, { dateRanges: [{ startDate: desde, endDate: hasta }], dimensions: dims.map((name) => ({ name })), metrics: mets.map((name) => ({ name })), limit: String(limit), offset: String(offset), orderBys: [dims[0] === 'date' ? { dimension: { dimensionName: 'date' } } : { metric: { metricName: 'sessions' }, desc: true }] });
+  const r = await googlePost(env, GA_SCOPE, `${GA4_API}/properties/${p[1]}:runReport`, { dateRanges: [{ startDate: desde, endDate: hasta }], dimensions: dims.map((name) => ({ name })), metrics: mets.map((name) => ({ name })), limit: String(limit), offset: String(offset), orderBys: [dims[0] === 'date' ? { dimension: { dimensionName: 'date' } } : { metric: { metricName: 'sessions' }, desc: true }] });
   const filas = (r.rows || []).map((x) => {
     const o = {}; dims.forEach((d, i) => { const v = x.dimensionValues[i].value; o[nombres[d]] = d === 'date' ? v.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3') : v; });
     mets.forEach((m, i) => { o[nombres[m]] = round2(Number(x.metricValues[i].value) || 0); });
@@ -721,7 +766,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.4.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.5.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {

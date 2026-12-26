@@ -177,3 +177,9 @@ Todo es de solo lectura. Las claves van únicamente como **Secreto** en Cloudfla
 4. En Cloudflare, secreto `META_ACCESS_TOKEN` = el token.
 
 **Números de cuenta (no son secretos):** `GOOGLE_ADS_CUSTOMER_ID`, `GOOGLE_ADS_LOGIN_ID` (solo si hay cuenta administradora), `META_AD_ACCOUNT_ID` y `GA4_PROPIEDADES` ("Randers:123,Bebesit:456").
+
+**Analytics sin ser administrador (con tu propio usuario)**
+1. Google Cloud → Google Auth Platform: público **Interno**.
+2. Clientes → Crear cliente → **Aplicación web**, con URI de redireccionamiento `TU_URL/auth/google/callback`.
+3. En Cloudflare, secretos `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+4. Abrí `TU_URL/auth/google/start?k=TU_MCP_KEY` con el usuario que ve Analytics y aceptá.
