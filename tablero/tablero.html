@@ -242,6 +242,11 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
       <div class="txt"><b>Tienda Bebesit por API (Tiendanube)</b><span id="tn-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
       <button type="button" class="btn" id="b-tn" disabled>Traer pedidos nuevos</button>
     </div>
+    <div class="ml" id="mk-bar">
+      <div class="ic vt">GA</div>
+      <div class="txt"><b>Marketing por API (Google Analytics y Google Ads)</b><span id="mk-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn" id="b-mk" disabled>Actualizar marketing</button>
+    </div>
     <div class="ml" id="pub-bar">
       <div class="ic">%</div>
       <div class="txt"><b>Publicaciones y cuotas por API (Mercado Libre)</b><span id="pub-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
@@ -272,6 +277,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     <button type="button" class="tab" role="tab" id="tb-envio" aria-controls="tab-envio" aria-selected="false" data-tab="envio">Por tipo de envío</button>
     <button type="button" class="tab" role="tab" id="tb-stock" aria-controls="tab-stock" aria-selected="false" data-tab="stock">Stock y proyección</button>
     <button type="button" class="tab" role="tab" id="tb-eventos" aria-controls="tab-eventos" aria-selected="false" data-tab="eventos">Eventos</button>
+    <button type="button" class="tab" role="tab" id="tb-mkt" aria-controls="tab-mkt" aria-selected="false" data-tab="mkt">Marketing</button>
   </div>
 
   <div class="tabpanel" id="tab-sku" role="tabpanel" aria-labelledby="tb-sku">
@@ -470,6 +476,36 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
     </section>
   </div>
 
+  <div class="tabpanel" id="tab-mkt" role="tabpanel" aria-labelledby="tb-mkt" hidden>
+    <div class="envbar"><span class="envbar-l">Marca</span><div class="controls" id="mk-marcas"></div></div>
+    <p class="note" id="mk-nota"></p>
+    <section class="kpis" aria-label="Totales de marketing">
+      <div class="kpi"><span class="l">Sesiones</span><span class="v" id="km-ses">—</span><span class="h" id="km-ses-h">—</span></div>
+      <div class="kpi"><span class="l">Conversión</span><span class="v" id="km-conv">—</span><span class="h" id="km-conv-h">—</span></div>
+      <div class="kpi"><span class="l">Ingresos en Analytics</span><span class="v" id="km-ing">—</span><span class="h" id="km-ing-h">—</span></div>
+      <div class="kpi"><span class="l">Inversión Google Ads</span><span class="v" id="km-inv">—</span><span class="h" id="km-inv-h">—</span></div>
+      <div class="kpi"><span class="l">ROAS Google Ads</span><span class="v" id="km-roas">—</span><span class="h" id="km-roas-h">—</span></div>
+    </section>
+    <section class="card">
+      <h2>Evolución por día</h2>
+      <div class="controls" id="mk-mets"></div>
+      <div class="legend" id="mk-leg"></div>
+      <div class="chart" id="c-mkt"></div>
+    </section>
+    <section class="card">
+      <h2>De dónde vienen las visitas y las compras</h2>
+      <p class="note">Canales como los agrupa Google Analytics. Las compras se asignan al canal que trajo la sesión.</p>
+      <div class="tbox"><table class="rank"><thead><tr><th>Canal</th><th class="r">Sesiones</th><th class="r">% sesiones</th><th class="r">Carritos</th><th class="r">Compras</th><th class="r">Conversión</th><th class="r">Ingresos</th><th class="r">% ingresos</th></tr></thead><tbody id="t-mkc"></tbody></table></div>
+    </section>
+    <section class="card">
+      <h2>Campañas de Google Ads</h2>
+      <p class="note">Inversión, clics e impresiones que Google Ads le pasa a Analytics. Compras e ingresos según Analytics: pueden diferir de los que muestra Google Ads.</p>
+      <div class="tbox"><table class="rank"><thead><tr><th>Campaña</th><th>Marca</th><th class="r">Inversión</th><th class="r">Impresiones</th><th class="r">Clics</th><th class="r">CTR</th><th class="r">CPC</th><th class="r">Compras</th><th class="r">Ingresos</th><th class="r">ROAS</th></tr></thead><tbody id="t-mkp"></tbody></table></div>
+      <div class="exp"><button type="button" class="btn ghost" id="b-mk-csv">Descargar CSV</button><span class="exp-msg" id="mk-copy-msg" role="status"></span></div>
+      <textarea class="exp-box" id="mk-copy-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    </section>
+  </div>
+
   <details class="calc card" id="calc">
     <summary>Cómo se calcula</summary>
     <h3>De dónde sale cada canal</h3>
@@ -493,6 +529,13 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
       <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
       <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todos los puntos de retiro que terminan en "(Urbano)".</li>
       <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet" y "pickup-point".</li>
+    </ul>
+    <h3>Marketing</h3>
+    <ul>
+      <li><b>Fuente:</b> Google Analytics de cada tienda. La inversión es la de Google Ads que Analytics recibe por la vinculación entre las dos cuentas. Faltan Meta y Mercado Ads.</li>
+      <li><b>Conversión:</b> compras sobre sesiones. <b>ROAS:</b> ingresos que Analytics asigna a las campañas sobre su inversión.</li>
+      <li><b>Ingresos en Analytics y ventas de la tienda:</b> no dan igual. Analytics no registra a quienes rechazan las cookies y no descuenta cancelaciones.</li>
+      <li><b>Actualización:</b> el mes en curso se vuelve a traer completo. Un mes cerrado se revisa hasta 4 días después, porque Google corrige los últimos días.</li>
     </ul>
     <h3>Números</h3>
     <ul>
@@ -867,6 +910,8 @@ async function boot() {
     if (vm.exists) await loadVtexDb(vm.data());
     const tm = await DB.doc('estado/tn').get();
     if (tm.exists) await loadTnDb(tm.data());
+    const mkm = await DB.doc('estado/mkt').get();
+    if (mkm.exists) await loadMktDb(mkm.data());
     const pm2 = await DB.doc('estado/pubs').get();
     if (pm2.exists) await loadPubsDb(pm2.data());
     const cm = await DB.doc('config/cuotamap').get();
@@ -895,6 +940,11 @@ async function boot() {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
     const f = snap.data().filas; if (!Array.isArray(f)) return;
     state.cuotaMap = f.map((x) => [Number(x[0]), Number(x[1])]); render(); drawCmap();
+  }, () => {});
+  DB.doc('estado/mkt').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites || mkBusy) return;
+    const meta = snap.data(); if (meta.stamp === MK.stamp) return;
+    try { await loadMktDb(meta); drawMkt(); } catch (e) {}
   }, () => {});
   DB.doc('estado/tn').onSnapshot(async (snap) => {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
@@ -1296,7 +1346,7 @@ function render() {
   if (allF.length) { dd.min = dh.min = iso(d3.min(allF)); dd.max = dh.max = iso(d3.max(allF)); }
   dd.value = state.desde; dh.value = state.hasta;
   document.getElementById('cuota-info').textContent = state.cuotasArchivo ? `Archivo cargado: ${state.cuotasArchivo} · ${fInt(Object.keys(state.cuotas).length)} MLAs. Se usa solo para las publicaciones que la API no trae.` : 'Opcional: archivo MLA · SKU · cuota (ITEM_ID, COST_OF_FINANCING_MARKETPLACE), para publicaciones que la API no traiga.';
-  pubResumen(); fuentesResumen();
+  pubResumen(); fuentesResumen(); drawMkt();
   if (state.canalSel) { const names = new Set(D.porCanal.map((c) => c.canal)); [...state.canalSel].forEach((n) => { if (!names.has(n)) state.canalSel.delete(n); }); if (!state.canalSel.size) { state.canalSel = null; return render(); } }
   if (D.sinCuota.length) showAlert(`${D.sinCuota.length} MLA con venta no aparecen en el archivo de cuotas: ${D.sinCuota.slice(0, 6).map((r) => r.mla).join(', ')}${D.sinCuota.length > 6 ? '…' : ''}. Figuran como "sin cuota".`);
   else if (!document.getElementById('alert').textContent.startsWith('No se pudo')) showAlert('');
@@ -1651,13 +1701,15 @@ document.getElementById('b-copy-envsum').addEventListener('click', () => {
 
 // ---------- solapas ----------
 function showTab(name) {
-  if (!['sku', 'envio', 'stock', 'eventos'].includes(name)) name = 'sku';
+  if (!['sku', 'envio', 'stock', 'eventos', 'mkt'].includes(name)) name = 'sku';
   document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
   document.getElementById('tab-sku').hidden = name !== 'sku';
   document.getElementById('tab-envio').hidden = name !== 'envio';
   document.getElementById('tab-stock').hidden = name !== 'stock';
   document.getElementById('tab-eventos').hidden = name !== 'eventos';
+  document.getElementById('tab-mkt').hidden = name !== 'mkt';
   if (name === 'sku' && lastD) drawSku(lastD);
+  if (name === 'mkt') drawMkt();
 }
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); try { history.replaceState(null, '', '#' + b.dataset.tab); } catch (e) { location.hash = b.dataset.tab; } }));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -2004,13 +2056,13 @@ document.getElementById('b-cmap-save').addEventListener('click', async () => {
 async function bootML(dbReady) {
   try { MCP = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { MCP = null; }
   const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt'), bt = document.getElementById('b-tn');
-  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); tnMsg('Esta vista no puede usar conectores.'); bt.hidden = true; pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
+  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); tnMsg('Esta vista no puede usar conectores.'); mkMsg('Esta vista no puede usar conectores.'); document.getElementById('b-mk').hidden = true; bt.hidden = true; pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
   btn.disabled = false; bv.disabled = false;
   let info = null;
   try { info = await MCP.listTools(ML_SERVER); } catch (e) { info = null; }
   const srv = info && info.servers && info.servers.find((s) => s.server === ML_SERVER);
-  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
-  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
   mlMsg(mlLabel());
   MCP_READY = true; const bp = document.getElementById('b-pub');
   const hasPub = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === PUB_TOOL);
@@ -2018,12 +2070,17 @@ async function bootML(dbReady) {
   const hasVt = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === VT_TOOL);
   const hasTn = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === TN_TOOL);
   if (!hasTn) { tnMsg(`El conector "${ML_SERVER}" todavía no tiene Tiendanube: hay que actualizar la lista de herramientas del conector en Claude (Configuración → Conectores).`, 'bad'); bt.disabled = true; } else { bt.disabled = false; tnMsg(tnLabel()); }
+  const hasMk = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === MK_TOOL);
+  if (!hasMk) mkMsg(`El conector "${ML_SERVER}" todavía no tiene Analytics: actualizá el conector en claude.ai → Configuración → Conectores.`, 'bad'); else { document.getElementById('b-mk').disabled = false; mkMsg(mkLabel()); }
   if (!hasVt) { vtMsg(`El conector "${ML_SERVER}" no tiene la herramienta de VTEX: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bv.disabled = true; } else vtMsg(vtLabel());
   await dbReady;
+  if (hasMk) mkMsg(mkLabel());
   let perm = 'prompt';
   try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
   // con permiso ya dado, se sincroniza solo al abrir (una vez cada 30 minutos como máximo)
   const fresh = state.sync && state.sync.at && state.sync.v2 && state.sync.hasta >= isoAdd(isoDay(new Date()), -1) && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
+  // marketing primero: es corto y no depende de Mercado Libre
+  if (perm === 'granted' && hasMk && !(MK.at && Date.now() - new Date(MK.at).getTime() < 6 * 60 * 60 * 1000)) await syncMkt();
   if (perm === 'granted' && !fresh) await syncML();
   const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
   const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
@@ -2032,6 +2089,139 @@ async function bootML(dbReady) {
   if (perm === 'granted' && hasVt && state.vtSync && !vfresh) await syncVT();
   if (perm === 'granted' && hasTn && state.tnSync && !tfresh) syncTN();
 }
+
+// ---------- marketing: Google Analytics y Google Ads ----------
+// Un documento por marca y mes: { dia: [fecha, canal, sesiones, carritos, inicios, compras, ingresos], pauta: [fecha, campaña, inversión, clics, impresiones, compras, ingresos], at }
+const MK_TOOL = 'analitica_web', MK_MARCAS = ['Randers', 'Bebesit'];
+const MK_TIENDA = { Randers: 'Tienda Randers', Bebesit: 'Tienda Bebesit' };
+const MK_COLOR = { Randers: 'var(--q1)', Bebesit: 'var(--q9)' };
+const MK_CANAL = { 'Paid Social': 'Redes pagas (Meta y otras)', 'Paid Search': 'Google Ads: búsqueda', 'Cross-network': 'Google Ads: Performance Max', 'Paid Shopping': 'Google Ads: Shopping', 'Paid Other': 'Otros pagos', 'Paid Video': 'Video pago', 'Display': 'Display', 'Organic Search': 'Buscadores (gratis)', 'Organic Social': 'Redes (gratis)', 'Organic Shopping': 'Google Shopping (gratis)', 'Organic Video': 'Video (gratis)', 'Direct': 'Directo', 'Email': 'Email', 'Referral': 'Otros sitios', 'AI Assistant': 'Asistentes de IA', 'Unassigned': 'Sin asignar', 'Affiliates': 'Afiliados', 'SMS': 'SMS' };
+const MK = { docs: new Map(), at: null, stamp: null };
+let mkBusy = false, mkMarca = null, mkMet = 'ses';
+const mkId = (marca, mes) => marca.toLowerCase() + '-' + mes;
+function mkMsg(txt, kind) { const e = document.getElementById('mk-msg'); e.textContent = txt; e.className = kind || ''; }
+function mkLabel() { return MK.at ? `Última actualización: ${fechaHora(MK.at)}.` : 'Conector listo. La primera vez trae el historial desde diciembre de 2025 (unos minutos).'; }
+async function loadMktDb(meta) {
+  const ids = (meta.ids || []).filter((k) => /^[a-z]+-\d{4}-\d{2}$/.test(k));
+  const snaps = await Promise.all(ids.map((k) => DB.doc('mkt/' + k).get()));
+  snaps.forEach((x, i) => { if (x.exists) MK.docs.set(ids[i], x.data()); });
+  MK.at = meta.at || null; MK.stamp = meta.stamp || null;
+}
+async function mkTraer(marca, nivel, desde, hasta) {
+  const out = []; let offset = 0;
+  for (let k = 0; k < 20 && offset != null; k++) {
+    const res = await callML({ marca, nivel, desde, hasta, offset }, MK_TOOL); const p = res && res.payload;
+    if (!p || !Array.isArray(p.filas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene datos de Analytics.' };
+    out.push(...p.filas); offset = p.siguiente_offset ?? null;
+  }
+  return out;
+}
+async function syncMkt() {
+  if (!MCP || mkBusy) return;
+  mkBusy = true; const btn = document.getElementById('b-mk'); btn.disabled = true;
+  const hoy = isoDay(new Date()), N = (v) => Math.round((Number(v) || 0) * 100) / 100;
+  const meses = []; for (let d = new Date(hoy.slice(0, 7) + '-01T12:00:00'); isoDay(d) >= HIST_DESDE; d = new Date(d.getFullYear(), d.getMonth() - 1, 1, 12)) meses.push(isoDay(d).slice(0, 7));
+  const tareas = [];
+  for (const mes of meses) for (const marca of MK_MARCAS) {
+    const fin = isoDay(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0, 12)); const d = MK.docs.get(mkId(marca, mes));
+    if (!d || !d.at || isoDay(new Date(d.at)) <= isoAdd(fin, 4)) tareas.push({ marca, mes, fin });
+  }
+  try {
+    for (let i = 0; i < tareas.length; i++) {
+      const { marca, mes, fin } = tareas[i]; const a = mes + '-01', b = fin > hoy ? hoy : fin;
+      mkMsg(`Trayendo ${marca}, ${mes.slice(5)}/${mes.slice(0, 4)}… (${i + 1} de ${tareas.length})`);
+      const [dia, pauta] = await Promise.all([mkTraer(marca, 'dia', a, b), mkTraer(marca, 'pauta', a, b)]);
+      const doc = {
+        dia: dia.map((r) => [String(r.fecha), String(r.canal), N(r.sesiones), N(r.agregados_al_carrito), N(r.inicios_de_compra), N(r.compras), N(r.ingresos)]).map((r) => JSON.stringify(r)),
+        pauta: pauta.filter((r) => Number(r.inversion) > 0).map((r) => JSON.stringify([String(r.fecha), String(r.campana), N(r.inversion), N(r.clics), N(r.impresiones), N(r.compras), N(r.ingresos)])),
+        at: new Date().toISOString()
+      };
+      if (DB) await DB.doc('mkt/' + mkId(marca, mes)).set(doc);
+      MK.docs.set(mkId(marca, mes), doc);
+      const stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+      MK.stamp = stamp; if (i === tareas.length - 1) MK.at = doc.at;
+      if (DB) await DB.doc('estado/mkt').set({ ids: [...MK.docs.keys()], at: MK.at, stamp });
+      drawMkt();
+    }
+    mkMsg(mkLabel(), 'ok');
+  } catch (e) { mkMsg(mlError(e).replace('Mercado Libre: ', 'Analytics: ').replace('No se pudieron traer las ventas', 'No se pudieron traer los datos').replace('Traer ventas nuevas', 'Actualizar marketing') + (MK.docs.size ? ' Lo ya traído quedó guardado.' : ''), 'bad'); }
+  finally { mkBusy = false; btn.disabled = false; }
+}
+document.getElementById('b-mk').addEventListener('click', syncMkt);
+function mkRows() {
+  const ok = (f) => !(state.desde && f < state.desde) && !(state.hasta && f > state.hasta); const dia = [], pauta = [];
+  for (const marca of MK_MARCAS) {
+    if (mkMarca && marca !== mkMarca) continue;
+    for (const [k, d] of MK.docs) {
+      if (!k.startsWith(marca.toLowerCase() + '-')) continue;
+      for (const t of d.dia || []) { const r = JSON.parse(t); if (ok(r[0])) dia.push({ marca, f: r[0], canal: r[1], ses: r[2], cart: r[3], comp: r[5], ing: r[6] }); }
+      for (const t of d.pauta || []) { const r = JSON.parse(t); if (ok(r[0])) pauta.push({ marca, f: r[0], camp: r[1], inv: r[2], clk: r[3], imp: r[4], comp: r[5], ing: r[6] }); }
+    }
+  }
+  return { dia, pauta };
+}
+const MK_METS = { ses: ['Sesiones', fInt], comp: ['Compras', fInt], ing: ['Ingresos en Analytics', fARS], inv: ['Inversión Google Ads', fARS] };
+const mkSum = (R, k) => d3.sum(R, (r) => r[k]);
+const mkDiv = (a, b) => b ? a / b : null;
+let mkCamps = [];
+function mkChips(id, ops, sel, fn) {
+  document.getElementById(id).replaceChildren(...ops.map(([k, t]) => { const b = el('button', 'chip', t); b.type = 'button'; b.setAttribute('aria-pressed', k === sel ? 'true' : 'false'); b.addEventListener('click', () => fn(k)); return b; }));
+}
+function drawMkt() {
+  if (document.getElementById('tab-mkt').hidden) return;
+  mkChips('mk-marcas', [[null, 'Las dos'], ...MK_MARCAS.map((m) => [m, m])], mkMarca, (k) => { mkMarca = k; drawMkt(); });
+  mkChips('mk-mets', Object.entries(MK_METS).map(([k, v]) => [k, v[0]]), mkMet, (k) => { mkMet = k; drawMkt(); });
+  const { dia, pauta } = mkRows(); const set = (id, t) => { document.getElementById(id).textContent = t; };
+  const fs = dia.map((r) => r.f), f0 = d3.min(fs), f1 = d3.max(fs);
+  set('mk-nota', f0 ? `Datos del ${dm(f0)} al ${dm(f1)}. Se usan las fechas Desde y Hasta de arriba; los filtros de canal y envío no se aplican acá. Todavía no incluye la inversión de Meta ni Mercado Ads.` : MK.docs.size ? 'No hay datos de marketing en las fechas elegidas.' : 'Todavía no hay datos. Tocá "Actualizar marketing" en Fuentes de datos.');
+  const ses = mkSum(dia, 'ses'), comp = mkSum(dia, 'comp'), ing = mkSum(dia, 'ing'), inv = mkSum(pauta, 'inv'), pIng = mkSum(pauta, 'ing'), hay = dia.length > 0;
+  // ventas reales de las mismas tiendas y los mismos días, para comparar
+  const tiendas = new Set(MK_MARCAS.filter((m) => !mkMarca || m === mkMarca).map((m) => MK_TIENDA[m]));
+  const real = hay ? d3.sum(unify().filter((l) => tiendas.has(l.canal) && l.fecha && iso(l.fecha) >= f0 && iso(l.fecha) <= f1), (l) => l.ingresos) : 0;
+  set('km-ses', hay ? fInt(ses) : '—'); set('km-ses-h', hay ? `${fInt(mkSum(dia, 'cart'))} agregados al carrito` : '—');
+  set('km-conv', ses ? (comp / ses * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + '%' : '—'); set('km-conv-h', hay ? `${fInt(comp)} compras` : '—');
+  set('km-ing', hay ? fM(ing) : '—'); set('km-ing-h', real ? `${fPct(ing / real)} de lo vendido en la tienda (${fM(real)})` : '—');
+  set('km-inv', inv ? fM(inv) : '—'); set('km-inv-h', inv ? (real ? `${fPct(inv / real)} de lo vendido en la tienda` : '—') : 'Sin campañas de Google en estas fechas');
+  set('km-roas', inv ? (pIng / inv).toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : '—'); set('km-roas-h', inv ? `${fM(pIng)} asignados a las campañas` : '—');
+  const td = (t, c) => el('td', c, t), fila = (arr) => { const tr = el('tr'); arr.forEach((t, i) => tr.append(td(t, typeof t === 'string' && i && !MK_MARCAS.includes(t) ? 'r num' : ''))); return tr; };
+  const vacia = (n, t) => { const tr = el('tr'), c = td(t, 'note'); c.colSpan = n; tr.append(c); return tr; };
+  const C = d3.rollups(dia, (v) => ({ ses: mkSum(v, 'ses'), cart: mkSum(v, 'cart'), comp: mkSum(v, 'comp'), ing: mkSum(v, 'ing') }), (r) => r.canal).sort((a, b) => b[1].ing - a[1].ing || b[1].ses - a[1].ses);
+  const pc2 = (x) => x == null ? '—' : (x * 100).toLocaleString('es-AR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + '%';
+  document.getElementById('t-mkc').replaceChildren(...(C.length ? C.map(([c, x]) => fila([MK_CANAL[c] || c, fInt(x.ses), fPct(mkDiv(x.ses, ses) || 0), fInt(x.cart), fInt(x.comp), pc2(mkDiv(x.comp, x.ses)), fARS(x.ing), fPct(mkDiv(x.ing, ing) || 0)])) : [vacia(8, 'Sin datos en estas fechas.')]));
+  mkCamps = d3.rollups(pauta, (v) => ({ marca: v[0].marca, camp: v[0].camp, inv: mkSum(v, 'inv'), imp: mkSum(v, 'imp'), clk: mkSum(v, 'clk'), comp: mkSum(v, 'comp'), ing: mkSum(v, 'ing') }), (r) => r.marca + '|' + r.camp).map((x) => x[1]).sort((a, b) => b.inv - a.inv);
+  document.getElementById('t-mkp').replaceChildren(...(mkCamps.length ? mkCamps.map((x) => fila([x.camp, x.marca, fARS(x.inv), fInt(x.imp), fInt(x.clk), pc2(mkDiv(x.clk, x.imp)), x.clk ? fARS(x.inv / x.clk) : '—', fInt(x.comp), fARS(x.ing), x.inv ? (x.ing / x.inv).toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : '—'])) : [vacia(10, 'Analytics no informa inversión de Google Ads para estas fechas y marca.')]));
+  drawMkChart(mkMet === 'inv' ? pauta : dia, f0, f1);
+}
+function drawMkChart(R, f0, f1) {
+  const box = document.getElementById('c-mkt'), leg = document.getElementById('mk-leg'); box.replaceChildren(); leg.replaceChildren();
+  const M = MK_MARCAS.filter((m) => R.some((r) => r.marca === m));
+  if (!M.length || !f0) { box.append(el('p', 'note', 'Sin datos en estas fechas.')); return; }
+  M.forEach((m) => { const e = el('span'), i = el('i', 'sw'); i.style.background = MK_COLOR[m]; e.append(i, document.createTextNode(m)); leg.append(e); });
+  const dias = []; for (let d = f0; d <= f1; d = isoAdd(d, 1)) dias.push(d);
+  const val = d3.rollup(R, (v) => mkSum(v, mkMet), (r) => r.marca, (r) => r.f), v = (m, d) => (val.get(m) && val.get(m).get(d)) || 0;
+  const W = Math.max(280, box.clientWidth || 600), H = 240, ml = 54, mr = 12, mt = 10, mb = 26, fmt = MK_METS[mkMet][1], plata = mkMet === 'ing' || mkMet === 'inv';
+  const x = d3.scalePoint(dias, [ml, W - mr]), y = d3.scaleLinear([0, d3.max(M, (m) => d3.max(dias, (d) => v(m, d))) || 1], [H - mb, mt]).nice(4);
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', MK_METS[mkMet][0] + ' por día');
+  const cort = (t) => plata ? (t >= 1e6 ? (t / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : Math.round(t / 1e3).toLocaleString('es-AR') + ' mil') : fInt(t);
+  y.ticks(4).filter((t) => plata || Number.isInteger(t)).forEach((t) => { svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y(t)).attr('y2', y(t)).style('stroke', 'var(--grid)'); svg.append('text').attr('x', ml - 8).attr('y', y(t)).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 11).style('fill', 'var(--muted)').text(t ? cort(t) : '0'); });
+  const paso = Math.max(1, Math.ceil(dias.length / Math.max(2, Math.floor((W - ml - mr) / 70))));
+  dias.forEach((d, i) => { if (i % paso === 0) svg.append('text').attr('x', x(d)).attr('y', H - 6).attr('text-anchor', i ? 'middle' : 'start').attr('font-size', 11).style('fill', 'var(--muted)').text(d.slice(8) + '/' + d.slice(5, 7)); });
+  M.forEach((m) => { svg.append('path').attr('d', d3.line((d) => x(d), (d) => y(v(m, d)))(dias)).attr('fill', 'none').attr('stroke-width', 2).attr('stroke-linejoin', 'round').style('stroke', MK_COLOR[m]); if (dias.length === 1) svg.append('circle').attr('cx', x(dias[0])).attr('cy', y(v(m, dias[0]))).attr('r', 4).style('fill', MK_COLOR[m]); });
+  const reg = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--muted)').style('display', 'none');
+  const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+  svg.on('pointermove', (ev) => {
+    const px = d3.pointer(ev)[0], i = dias.length > 1 ? Math.max(0, Math.min(dias.length - 1, Math.round((px - ml) / x.step()))) : 0, d = dias[i];
+    reg.attr('x1', x(d)).attr('x2', x(d)).style('display', null);
+    tip.replaceChildren(el('div', 't1', dm(d)), ...M.map((m) => el('div', '', `${m}: ${fmt(v(m, d))}`))); tip.hidden = false;
+    const k = box.clientWidth / W; let tx = x(d) * k + 12; if (tx + tip.offsetWidth > box.clientWidth) tx = Math.max(0, x(d) * k - tip.offsetWidth - 12); tip.style.left = tx + 'px'; tip.style.top = '8px';
+  }).on('pointerleave', () => { tip.hidden = true; reg.style('display', 'none'); });
+}
+let mkT; window.addEventListener('resize', () => { clearTimeout(mkT); mkT = setTimeout(drawMkt, 150); });
+document.getElementById('b-mk-csv').addEventListener('click', () => {
+  const dec = (x, n) => x == null ? '' : x.toFixed(n).replace('.', ',');
+  const t = [['Campaña', 'Marca', 'Inversión', 'Impresiones', 'Clics', 'CTR %', 'CPC', 'Compras', 'Ingresos', 'ROAS']].concat(mkCamps.map((x) => [clean(x.camp), x.marca, tsvNum(x.inv), x.imp, x.clk, dec(x.imp ? x.clk / x.imp * 100 : null, 2), dec(mkDiv(x.inv, x.clk), 0), x.comp, tsvNum(x.ing), dec(mkDiv(x.ing, x.inv), 2)])).map((a) => a.join('\t')).join('\n');
+  saveCSV(t, 'campañas google ads', 'mk-copy-msg', 'mk-copy-box');
+});
 
 function setQuery(v, from) {
   state.q = v;
