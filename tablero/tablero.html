@@ -218,6 +218,8 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
 .main { display: flex; flex-direction: column; gap: 20px; padding-block: 24px 0; min-width: 0; }
 .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .top h2 { font-weight: 800; font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -0.01em; }
+.act { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+.act .btn-link:disabled { color: var(--muted); text-decoration: none; cursor: progress; }
 .per { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .per .note { flex: 1 1 100%; }
 .per label, .hbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -287,7 +289,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     </div>
   </header>
   <main class="main">
-  <div class="top"><h2 id="titulo">Inicio</h2><span class="note" id="act-txt"></span></div>
+  <div class="top"><h2 id="titulo">Inicio</h2><span class="note act"><span id="act-txt"></span><button type="button" class="btn-link" id="b-todo" hidden>Actualizar ahora</button></span></div>
   <div class="per" id="per-bar">
     <div class="controls" id="per-chips" role="group" aria-label="Período"></div>
     <label for="d-desde">Desde <input type="date" id="d-desde"></label>
@@ -457,6 +459,12 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
       <li><b>Envío a tu cuenta:</b> incluye "Sin forma de entrega", "Prioritario", "Sin dato de envío", "Transportista OCA LOG" y envío propio.</li>
       <li><b>EnvioPack:</b> incluye "Envio a domicilio Estándar", "Retiro en sucursal Urbano", "Envio-Pack", "Punto de retiro" (Tiendanube) y todos los puntos de retiro que terminan en "(Urbano)".</li>
       <li><b>Retiro CD514:</b> incluye "Randers Point La Plata", "Retiro Sucursal Randers La Plata", "Bebesit Argentrade… Ringuelet" y "pickup-point".</li>
+    </ul>
+    <h3>Actualización automática</h3>
+    <ul>
+      <li><b>Una vez por día:</b> la primera vez que alguien abre el tablero en el día se trae todo. Las demás veces se muestra lo guardado.</li>
+      <li><b>Antes de tiempo:</b> "Actualizar ahora", arriba a la derecha, vuelve a traer las ventas y el marketing en el momento.</li>
+      <li><b>Si se corta:</b> la fuente que quedó incompleta se retoma la próxima vez que se abre.</li>
     </ul>
     <h3>Comparaciones</h3>
     <ul>
@@ -1956,7 +1964,7 @@ async function syncML() {
   const desde0 = s0.desde0 || (s0.hasta ? null : HIST_DESDE);
   let desde = s0.hasta ? isoAdd(s0.hasta, -2) : (desde0 || syncRange().desde);
   // una vez por día se revisan los últimos 60 días: así entran las cancelaciones y devoluciones que pasan después de la venta
-  const revisar = !!(s0.hasta && s0.hasta >= isoAdd(hoy, -3) && (!s0.revisado || Date.now() - new Date(s0.revisado).getTime() > 20 * 3600 * 1000));
+  const revisar = !!(s0.hasta && s0.hasta >= isoAdd(hoy, -3) && !esHoy(s0.revisado));
   if (revisar && isoAdd(hoy, -60) < desde) desde = isoAdd(hoy, -60);
   // una sola vez: volver a pasar por todo el período con la detección de devoluciones nueva (sigue donde quedó si se corta)
   const v2pend = !s0.v2;
@@ -2215,6 +2223,27 @@ document.getElementById('b-cmap-save').addEventListener('click', async () => {
   const err = await saveCuotaMap();
   cmapMsg(err ? 'Se aplicó, pero no se pudo guardar: ' + err : 'Tabla guardada y aplicada.', !!err);
 });
+// true si esa fecha y hora es de hoy
+const esHoy = (at) => !!at && isoDay(new Date(at)) === isoDay(new Date());
+let AUTO = null, todoBusy = false;
+// Una fuente ya está al día si hoy se trajo completa. La fecha se guarda en la base, así que vale para todos los que
+// abren el tablero. Si una carga se cortó por la mitad, sigue la próxima vez que se abre.
+async function traerTodo(forzar) {
+  if (!AUTO || todoBusy) return;
+  todoBusy = true; const b = $id('b-todo'), hoy = isoDay(new Date()); b.disabled = true;
+  const s = state.sync, v = state.vtSync, t = state.tnSync;
+  const pasos = [
+    [AUTO.mk && (forzar || !esHoy(MK.at)), 'marketing', syncMkt],
+    [forzar || !(s && s.v2 && s.hasta >= hoy && esHoy(s.at) && esHoy(s.revisado)), 'Mercado Libre', syncML],
+    [AUTO.pub && !esHoy(state.pubSync && state.pubSync.at), 'publicaciones y cuotas', syncPubs],
+    [AUTO.vt && (forzar || (v && !(v.hasta >= hoy && esHoy(v.at)))), 'Tienda Randers', syncVT],
+    [AUTO.tn && (forzar || (t && !(t.hasta >= hoy && esHoy(t.at)))), 'Tienda Bebesit', syncTN]
+  ].filter((x) => x[0]);
+  try { for (let i = 0; i < pasos.length; i++) { b.textContent = `Actualizando ${pasos[i][1]} (${i + 1} de ${pasos.length})…`; await pasos[i][2](); } }
+  finally { todoBusy = false; b.disabled = false; b.textContent = 'Actualizar ahora'; drawVista(); }
+}
+// si la pestaña queda abierta de un día para el otro, se actualiza al volver a ella
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTO && AUTO.perm === 'granted') traerTodo(false); });
 async function bootML(dbReady) {
   try { MCP = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { MCP = null; }
   const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt'), bt = document.getElementById('b-tn');
@@ -2239,17 +2268,10 @@ async function bootML(dbReady) {
   if (hasMk) mkMsg(mkLabel());
   let perm = 'prompt';
   try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
-  // con permiso ya dado, se sincroniza solo al abrir (una vez cada 30 minutos como máximo)
-  const fresh = state.sync && state.sync.at && state.sync.v2 && state.sync.hasta >= isoAdd(isoDay(new Date()), -1) && (Date.now() - new Date(state.sync.at).getTime() < 30 * 60 * 1000);
-  // marketing primero: es corto y no depende de Mercado Libre
-  if (perm === 'granted' && hasMk && !(MK.at && Date.now() - new Date(MK.at).getTime() < 6 * 60 * 60 * 1000)) await syncMkt();
-  if (perm === 'granted' && !fresh) await syncML();
-  const vfresh = state.vtSync && state.vtSync.at && state.vtSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.vtSync.at).getTime() < 30 * 60 * 1000);
-  const pfresh = state.pubSync && state.pubSync.at && (Date.now() - new Date(state.pubSync.at).getTime() < 20 * 60 * 60 * 1000);
-  if (perm === 'granted' && hasPub && !pfresh) await syncPubs();
-  const tfresh = state.tnSync && state.tnSync.at && state.tnSync.hasta >= isoDay(new Date()) && (Date.now() - new Date(state.tnSync.at).getTime() < 30 * 60 * 1000);
-  if (perm === 'granted' && hasVt && state.vtSync && !vfresh) await syncVT();
-  if (perm === 'granted' && hasTn && state.tnSync && !tfresh) syncTN();
+  // con permiso ya dado, se trae todo una sola vez por día: la primera vez que alguien abre el tablero
+  AUTO = { mk: hasMk, pub: hasPub, vt: hasVt, tn: hasTn, perm };
+  $id('b-todo').hidden = false;
+  if (perm === 'granted') await traerTodo(false);
 }
 
 // ---------- marketing: Google Analytics y Google Ads ----------
@@ -2896,6 +2918,7 @@ function drawVista() {
   const ult = [state.sync && state.sync.at, state.vtSync && state.vtSync.at, state.tnSync && state.tnSync.at].filter(Boolean).sort().pop(); poner('act-txt', ult ? 'Datos actualizados: ' + fechaHora(ult) : '');
   if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt();
 }
+$id('b-todo').addEventListener('click', () => traerTodo(true));
 let vtT; window.addEventListener('resize', () => { clearTimeout(vtT); vtT = setTimeout(drawVista, 150); });
 
 // aviso cuando el Excel no llega hasta el final del período
