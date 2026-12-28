@@ -294,6 +294,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     <div class="controls" id="per-chips" role="group" aria-label="Período"></div>
     <label for="d-desde">Desde <input type="date" id="d-desde"></label>
     <label for="d-hasta">Hasta <input type="date" id="d-hasta"></label>
+    <button type="button" class="btn-link" id="b-per-x" hidden>Limpiar fechas</button>
     <p class="note" id="per-txt"></p>
   </div>
 
@@ -2808,11 +2809,12 @@ function sumarMk(a, b, marca) {
 const tiendasDe = (marca) => new Set(MK_MARCAS.filter((q) => !marca || q === marca).map((q) => MK_TIENDA[q]));
 
 // ---------- período ----------
-const PERIODOS = [['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes'], ['mesant', 'Mes pasado'], ['90', '90 días'], ['todo', 'Todo']];
+const PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes'], ['mesant', 'Mes pasado'], ['90', '90 días'], ['todo', 'Todo']];
 state.per = (() => { const p = LS.get('rk.per'); return PERIODOS.some((x) => x[0] === p) ? p : '30'; })();
 function aplicarPeriodo(p) {
   state.per = p; const hoy = isoDay(new Date()), ayer = isoAdd(hoy, -1);
   if (p === 'todo') { state.desde = ''; state.hasta = ''; }
+  else if (p === 'hoy') { state.desde = state.hasta = hoy; }
   else if (p === 'ayer') { state.desde = state.hasta = ayer; }
   else if (p === 'mes') { state.desde = hoy.slice(0, 7) + '-01'; state.hasta = hoy; }
   else if (p === 'mesant') { const f = isoAdd(hoy.slice(0, 7) + '-01', -1); state.desde = f.slice(0, 7) + '-01'; state.hasta = f; }
@@ -2825,7 +2827,8 @@ function periodo() {
   const D = diario(); const a = state.desde && state.desde > (D.min || '') ? state.desde : D.min, b = state.hasta && state.hasta < (D.max || '9') ? state.hasta : D.max;
   if (!a || !b || a > b) return { a: state.desde || null, b: state.hasta || null, dias: [], pa: null, pb: null };
   const dias = rango(a, b); let pa = null, pb = null;
-  if (state.per !== 'todo') {
+  // hoy está a medias: compararlo con un día entero siempre daría caída
+  if (state.per !== 'todo' && a !== isoDay(new Date())) {
     if (state.per === 'mes' || state.per === 'mesant') {
       const finAnt = isoAdd(a.slice(0, 7) + '-01', -1); pa = finAnt.slice(0, 7) + '-01'; pb = state.per === 'mesant' ? finAnt : isoAdd(pa, dias.length - 1); if (pb > finAnt) pb = finAnt;
     } else { pb = isoAdd(a, -1); pa = isoAdd(pb, 1 - dias.length); }
@@ -2914,10 +2917,13 @@ function drawVista() {
   if (!state.lineas) return;
   const P = periodo(); $id('per-bar').hidden = !CON_PERIODO.has(tabActual); poner('titulo', VISTAS[tabActual]);
   chipsDe('per-chips', PERIODOS, state.per, elegirPeriodo);
-  poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === isoDay(new Date()) ? ' (hoy en curso)' : '') + (P.pa && ['inicio', 'canales', 'din'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : 'Sin datos en estas fechas');
+  const hoy = isoDay(new Date());
   const ult = [state.sync && state.sync.at, state.vtSync && state.vtSync.at, state.tnSync && state.tnSync.at].filter(Boolean).sort().pop(); poner('act-txt', ult ? 'Datos actualizados: ' + fechaHora(ult) : '');
+  poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === hoy ? ` · hoy en curso${ult ? ', con ventas traídas hasta el ' + fechaHora(ult) : ''}` : '') + (P.pa && ['inicio', 'canales', 'din'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : state.desde === hoy ? `Todavía no hay ventas de hoy cargadas${ult ? ' (última actualización: ' + fechaHora(ult) + ')' : ''}. Tocá "Actualizar ahora" para traerlas.` : 'Sin datos en estas fechas');
+  $id('b-per-x').hidden = state.per !== 'custom';
   if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt();
 }
+$id('b-per-x').addEventListener('click', () => elegirPeriodo('30'));
 $id('b-todo').addEventListener('click', () => traerTodo(true));
 let vtT; window.addEventListener('resize', () => { clearTimeout(vtT); vtT = setTimeout(drawVista, 150); });
 
