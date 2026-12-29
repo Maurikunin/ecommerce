@@ -520,7 +520,10 @@ async function displayML(env, desde, hasta) {
   const act = (r.results || []).filter((c) => String(c.start_date || '').slice(0, 10) <= hasta && (!c.end_date || String(c.end_date).slice(0, 10) >= desde)).slice(0, 30);
   const filas = await Promise.all(act.map(async (c) => {
     let m = {}; try { m = await mlGet(env, `${base}/${c.id}/metrics?date_from=${desde}&date_to=${hasta}`, h); } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
-    return { id: c.id, campana: c.name || '', marca: marcaDe(c.name), tipo: c.type || '', estado: c.status || '', inicio: String(c.start_date || '').slice(0, 10), fin: String(c.end_date || '').slice(0, 10), resumen: m.summary || null, dias: m.metrics || [] };
+    return { id: c.id, campana: c.name || '', marca: marcaDe(c.name), tipo: c.type || '', estado: c.status || '', inicio: String(c.start_date || '').slice(0, 10), fin: String(c.end_date || '').slice(0, 10), dias: (m.metrics || []).map((x) => {
+      const e = x.event_time || {}; // ventas atribuidas según la fecha del anuncio visto
+      return { fecha: String(x.date || '').slice(0, 10), impresiones: Number(x.prints) || 0, clics: Number(x.clicks) || 0, inversion: round2(Number(x.consumed_budget) || 0), ingresos_ads: round2(Number(e.direct_amount) || 0), unidades_ads: Number(e.units_quantity) || 0 };
+    }).filter((x) => x.impresiones || x.inversion || x.ingresos_ads) };
   }));
   return { canal: 'Mercado Ads (Display)', cuenta: ctas[0].advertiser_id, desde, hasta, total: (r.results || []).length, filas };
 }
@@ -812,7 +815,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.6.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.6.1' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
