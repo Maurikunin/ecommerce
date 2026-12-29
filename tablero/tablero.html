@@ -233,6 +233,7 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
 .hero-n .legend { margin-top: 10px; }
 .dl { font-weight: 600; color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dl0 { color: var(--muted); font-weight: 400; }
+#ad-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid.par { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .par .subt { max-width: 32ch; }
 .dl.up { color: var(--good); } .dl.dn { color: var(--bad); }
@@ -258,6 +259,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
 .fijo .subt { max-width: 22ch; }
 .btn:disabled { cursor: default; }
 @media (max-width: 900px) {
+  #ad-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid.par { grid-template-columns: minmax(0, 1fr); }
   .wrap { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; max-height: none; padding: 16px 0 0; gap: 10px; } .side h1 { padding-left: 0; }
@@ -281,6 +283,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
 <button type="button" class="tab" role="tab" id="tb-envio" aria-controls="tab-envio" aria-selected="false" data-tab="envio">Envíos</button>
 <span class="gt">Marketing</span>
 <button type="button" class="tab" role="tab" id="tb-din" aria-controls="tab-din" aria-selected="false" data-tab="din">Ventas y marketing</button>
+<button type="button" class="tab" role="tab" id="tb-ads" aria-controls="tab-ads" aria-selected="false" data-tab="ads">Mercado Ads</button>
 <button type="button" class="tab" role="tab" id="tb-mkt" aria-controls="tab-mkt" aria-selected="false" data-tab="mkt">Tráfico y campañas</button>
 <span class="gt">Operación</span>
 <button type="button" class="tab" role="tab" id="tb-stock" aria-controls="tab-stock" aria-selected="false" data-tab="stock">Stock y proyección</button>
@@ -305,7 +308,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     </section>
     <p class="note" id="in-aviso" hidden></p>
     <section class="kpis" id="in-kpis" aria-label="Indicadores de ventas"></section>
-    <section class="bloque"><div class="bh"><h2>Tiendas propias y marketing</h2><button type="button" class="btn-link" data-ir="din">Ver ventas y marketing</button></div><div class="kpis" id="in-mk"></div></section>
+    <section class="bloque"><div class="bh"><h2>Marketing</h2><button type="button" class="btn-link" data-ir="din">Ver ventas y marketing</button></div><div class="kpis" id="in-mk"></div></section>
     <div class="grid par">
       <section class="card">
         <div class="bh"><h2>Ventas por canal</h2><button type="button" class="btn-link" data-ir="canales">Ver canales</button></div>
@@ -340,22 +343,50 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
   </div>
 
   <div class="tabpanel" id="tab-din" role="tabpanel" aria-labelledby="tb-din" hidden>
-    <div class="envbar"><span class="envbar-l">Tienda</span><div class="controls" id="din-marcas"></div></div>
+    <div class="envbar"><span class="envbar-l">Canal</span><div class="controls" id="din-marcas"></div></div>
     <p class="note" id="din-nota"></p>
     <section class="kpis" id="din-kpis" aria-label="Ventas y marketing"></section>
     <div class="envbar"><span class="envbar-l">Ver</span><div class="controls" id="din-g"></div></div>
     <div class="cuatro">
-      <section class="card"><h2>Ventas de la tienda</h2><div class="chart" id="c-d1"></div></section>
-      <section class="card"><h2>Inversión en Google Ads</h2><div class="chart" id="c-d2"></div></section>
-      <section class="card"><h2>Sesiones</h2><div class="chart" id="c-d3"></div></section>
-      <section class="card"><h2>Conversión (pedidos sobre sesiones)</h2><div class="chart" id="c-d4"></div></section>
+      <section class="card"><h2 id="din-h1">Ventas de la tienda</h2><div class="chart" id="c-d1"></div></section>
+      <section class="card"><h2 id="din-h2">Inversión Google Ads</h2><div class="chart" id="c-d2"></div></section>
+      <section class="card"><h2 id="din-h3">Sesiones</h2><div class="chart" id="c-d3"></div></section>
+      <section class="card"><h2 id="din-h4">Conversión</h2><div class="chart" id="c-d4"></div></section>
     </div>
     <section class="card">
       <h2>Seguimiento</h2>
-      <p class="note">La variación es contra la fila anterior en el tiempo. ROAS: ingresos que Analytics asigna a las campañas sobre su inversión.</p>
-      <div class="tbox"><table class="rank fijo"><thead><tr><th>Período</th><th class="r">Ventas $</th><th class="r">Variación</th><th class="r">Pedidos</th><th class="r">Ticket</th><th class="r">Sesiones</th><th class="r">Conversión</th><th class="r">Inversión</th><th class="r">Inv./ventas</th><th class="r">ROAS</th></tr></thead><tbody id="t-din"></tbody></table></div>
+      <p class="note" id="din-tn"></p>
+      <div class="tbox"><table class="rank fijo"><thead><tr><th>Período</th><th class="r">Ventas $</th><th class="r">Variación</th><th class="r">Pedidos</th><th class="r">Ticket</th><th class="r" id="din-th">Sesiones</th><th class="r">Conversión</th><th class="r">Inversión</th><th class="r">Inv./ventas</th><th class="r">ROAS</th></tr></thead><tbody id="t-din"></tbody></table></div>
       <div class="exp"><button type="button" class="btn ghost" id="b-din-csv">Descargar CSV</button><span class="exp-msg" id="din-msg" role="status"></span></div>
       <textarea class="exp-box" id="din-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    </section>
+  </div>
+
+  <div class="tabpanel" id="tab-ads" role="tabpanel" aria-labelledby="tb-ads" hidden>
+    <div class="envbar"><span class="envbar-l">Marca</span><div class="controls" id="ad-marcas"></div></div>
+    <p class="note" id="ad-nota"></p>
+    <section class="kpis" id="ad-kpis" aria-label="Indicadores de Mercado Ads"></section>
+    <div class="cuatro">
+      <section class="card"><h2>Inversión</h2><div class="chart" id="c-a1"></div></section>
+      <section class="card"><h2>Ingresos por publicidad</h2><div class="chart" id="c-a2"></div></section>
+      <section class="card"><h2>ROAS</h2><div class="chart" id="c-a3"></div></section>
+      <section class="card"><h2>Clics</h2><div class="chart" id="c-a4"></div></section>
+    </div>
+    <section class="card">
+      <h2>Campañas de Product Ads</h2>
+      <div class="tbox"><table class="rank fijo"><thead><tr><th>Campaña</th><th class="r">Inversión</th><th class="r">Ingresos</th><th class="r">ROAS</th><th class="r">Objetivo</th><th class="r">ACOS</th><th class="r">Unid.</th><th class="r">Clics</th><th class="r">CTR</th><th class="r">CPC</th><th class="r">Presup. diario</th></tr></thead><tbody id="t-ad-c"></tbody></table></div>
+      <div class="exp"><button type="button" class="btn ghost" id="b-ad-csv">Descargar campañas</button><button type="button" class="btn ghost" id="b-adt-csv">Descargar anuncios</button><span class="exp-msg" id="ad-csv-msg" role="status"></span></div>
+      <textarea class="exp-box" id="ad-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    </section>
+    <section class="card">
+      <div class="bh"><h2>Productos en los que más se invierte</h2><div class="controls" id="ad-vent"></div></div>
+      <p class="note" id="ad-top-nota"></p>
+      <div class="tbox"><table class="rank fijo"><thead><tr><th>SKU</th><th class="r">MLA</th><th class="r">Inversión</th><th class="r">Ingresos</th><th class="r">ROAS</th><th class="r">ACOS</th><th class="r">Unid. por publicidad</th><th class="r">Unid. sin publicidad</th><th class="r">Clics</th><th class="r">CPC</th></tr></thead><tbody id="t-ad-t"></tbody></table></div>
+    </section>
+    <section class="card">
+      <h2>Campañas de Display</h2>
+      <p class="note">Ingresos de las ventas que Mercado Libre asigna a quienes vieron o tocaron el anuncio.</p>
+      <div class="tx"><table class="rank"><thead><tr><th>Campaña</th><th class="r">Inversión</th><th class="r">Ingresos</th><th class="r">ROAS</th><th class="r">Impresiones</th><th class="r">Clics</th><th class="r">CPC</th></tr></thead><tbody id="t-ad-d"></tbody></table></div>
     </section>
   </div>
 
@@ -368,7 +399,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
         <section class="card"><h2>Canales</h2><div class="tx"><table class="rank"><thead><tr><th>Canal</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">Variación</th></tr></thead><tbody id="t-dia-can"></tbody></table></div></section>
         <section class="card"><h2>Productos</h2><div class="tx"><table class="rank"><thead><tr><th>SKU</th><th class="r">Unid.</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-dia-sku"></tbody></table></div></section>
         <section class="card"><h2>Envíos</h2><div class="tx"><table class="rank"><thead><tr><th>Tipo</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-dia-env"></tbody></table></div></section>
-        <section class="card"><h2>Campañas de Google Ads</h2><div class="tx"><table class="rank"><thead><tr><th>Campaña</th><th class="r">Inversión</th><th class="r">Clics</th><th class="r">Ingresos</th></tr></thead><tbody id="t-dia-cam"></tbody></table></div></section>
+        <section class="card"><h2>Campañas</h2><div class="tx"><table class="rank"><thead><tr><th>Campaña</th><th class="r">Inversión</th><th class="r">Clics</th><th class="r">Ingresos</th></tr></thead><tbody id="t-dia-cam"></tbody></table></div></section>
       </div>
     </div>
     <section class="card">
@@ -408,6 +439,11 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
       <div class="ic vt">TN</div>
       <div class="txt"><b>Tienda Bebesit por API (Tiendanube)</b><span id="tn-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
       <button type="button" class="btn" id="b-tn" disabled>Traer pedidos nuevos</button>
+    </div>
+    <div class="ml" id="ad-bar">
+      <div class="ic">ADS</div>
+      <div class="txt"><b>Mercado Ads por API (Product Ads y Display)</b><span id="ad-msg" role="status">Buscando el conector "Ventas Randers"…</span></div>
+      <button type="button" class="btn" id="b-ad" disabled>Actualizar Mercado Ads</button>
     </div>
     <div class="ml" id="mk-bar">
       <div class="ic vt">GA</div>
@@ -475,7 +511,8 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     </ul>
     <h3>Marketing</h3>
     <ul>
-      <li><b>Fuente:</b> Google Analytics de cada tienda. La inversión es la de Google Ads que Analytics recibe por la vinculación entre las dos cuentas. Faltan Meta y Mercado Ads.</li>
+      <li><b>Fuente:</b> Google Analytics de cada tienda. La inversión es la de Google Ads que Analytics recibe por la vinculación entre las dos cuentas. Falta Meta.</li>
+      <li><b>Mercado Ads:</b> sale de la API de Mercado Libre, que informa solo los últimos 90 días; el tablero va guardando el historial. ACOS: inversión sobre ingresos por publicidad. TACOS: inversión sobre todo lo vendido en Mercado Libre. Cada día se vuelven a traer los últimos 15, porque las ventas se siguen asignando a los anuncios.</li>
       <li><b>Conversión:</b> compras sobre sesiones. <b>ROAS:</b> ingresos que Analytics asigna a las campañas sobre su inversión.</li>
       <li><b>Ingresos en Analytics y ventas de la tienda:</b> no dan igual. Analytics no registra a quienes rechazan las cookies y no descuenta cancelaciones.</li>
       <li><b>Actualización:</b> el mes en curso se vuelve a traer completo. Un mes cerrado se revisa hasta 4 días después, porque Google corrige los últimos días.</li>
@@ -1085,6 +1122,8 @@ async function boot() {
     if (tm.exists) await loadTnDb(tm.data());
     const mkm = await DB.doc('estado/mkt').get();
     if (mkm.exists) await loadMktDb(mkm.data());
+    const adm = await DB.doc('estado/ads').get();
+    if (adm.exists) await loadAdsDb(adm.data());
     const pm2 = await DB.doc('estado/pubs').get();
     if (pm2.exists) await loadPubsDb(pm2.data());
     const cm = await DB.doc('config/cuotamap').get();
@@ -1113,6 +1152,11 @@ async function boot() {
     if (!snap.exists || snap.metadata.hasPendingWrites) return;
     const f = snap.data().filas; if (!Array.isArray(f)) return;
     state.cuotaMap = f.map((x) => [Number(x[0]), Number(x[1])]); render(); drawCmap();
+  }, () => {});
+  DB.doc('estado/ads').onSnapshot(async (snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites || adBusy) return;
+    const meta = snap.data(); if (meta.stamp === AD.stamp) return;
+    try { await loadAdsDb(meta); drawVista(); } catch (e) {}
   }, () => {});
   DB.doc('estado/mkt').onSnapshot(async (snap) => {
     if (!snap.exists || snap.metadata.hasPendingWrites || mkBusy) return;
@@ -2235,6 +2279,7 @@ async function traerTodo(forzar) {
   const s = state.sync, v = state.vtSync, t = state.tnSync;
   const pasos = [
     [AUTO.mk && (forzar || !esHoy(MK.at)), 'marketing', syncMkt],
+    [AUTO.ad && (forzar || !(esHoy(AD.at) && AD.hasta >= hoy)), 'Mercado Ads', syncAds],
     [forzar || !(s && s.v2 && s.hasta >= hoy && esHoy(s.at) && esHoy(s.revisado)), 'Mercado Libre', syncML],
     [AUTO.pub && !esHoy(state.pubSync && state.pubSync.at), 'publicaciones y cuotas', syncPubs],
     [AUTO.vt && (forzar || (v && !(v.hasta >= hoy && esHoy(v.at)))), 'Tienda Randers', syncVT],
@@ -2248,13 +2293,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && AU
 async function bootML(dbReady) {
   try { MCP = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { MCP = null; }
   const btn = document.getElementById('b-ml'), bv = document.getElementById('b-vt'), bt = document.getElementById('b-tn');
-  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); tnMsg('Esta vista no puede usar conectores.'); mkMsg('Esta vista no puede usar conectores.'); document.getElementById('b-mk').hidden = true; bt.hidden = true; pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
+  if (!MCP) { mlMsg('Esta vista no puede usar conectores. Abrí la página en claude.ai para traer las ventas por API.'); vtMsg('Esta vista no puede usar conectores.'); tnMsg('Esta vista no puede usar conectores.'); mkMsg('Esta vista no puede usar conectores.'); adMsg('Esta vista no puede usar conectores.'); $id('b-ad').hidden = true; document.getElementById('b-mk').hidden = true; bt.hidden = true; pubMsg('Esta vista no puede usar conectores. Las cuotas salen del archivo.'); btn.hidden = true; bv.hidden = true; document.getElementById('b-pub').hidden = true; return; }
   btn.disabled = false; bv.disabled = false;
   let info = null;
   try { info = await MCP.listTools(ML_SERVER); } catch (e) { info = null; }
   const srv = info && info.servers && info.servers.find((s) => s.server === ML_SERVER);
-  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
-  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (!srv || (srv.tools && !srv.tools.length && srv.authStatus !== 'unknown')) { const t = `Falta agregar el conector "${ML_SERVER}" en claude.ai → Configuración → Conectores. Mientras tanto podés seguir subiendo los Excel.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); adMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
+  if (srv.authStatus === 'needs_reauth') { const t = `El conector "${ML_SERVER}" necesita reconectarse en claude.ai → Configuración → Conectores.`; mlMsg(t, 'bad'); vtMsg(t, 'bad'); tnMsg(t, 'bad'); mkMsg(t, 'bad'); adMsg(t, 'bad'); pubMsg(t, 'bad'); return; }
   mlMsg(mlLabel());
   MCP_READY = true; const bp = document.getElementById('b-pub');
   const hasPub = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === PUB_TOOL);
@@ -2263,14 +2308,17 @@ async function bootML(dbReady) {
   const hasTn = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === TN_TOOL);
   if (!hasTn) { tnMsg(`El conector "${ML_SERVER}" todavía no tiene Tiendanube: hay que actualizar la lista de herramientas del conector en Claude (Configuración → Conectores).`, 'bad'); bt.disabled = true; } else { bt.disabled = false; tnMsg(tnLabel()); }
   const hasMk = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === MK_TOOL);
+  const hasAd = !srv.tools || !srv.tools.length || srv.tools.some((t) => (t.name || t) === AD_TOOL);
+  if (!hasAd) adMsg(`El conector "${ML_SERVER}" todavía no tiene Mercado Ads: actualizá el conector en claude.ai → Configuración → Conectores.`, 'bad'); else { $id('b-ad').disabled = false; adMsg(adLabel()); }
   if (!hasMk) mkMsg(`El conector "${ML_SERVER}" todavía no tiene Analytics: actualizá el conector en claude.ai → Configuración → Conectores.`, 'bad'); else { document.getElementById('b-mk').disabled = false; mkMsg(mkLabel()); }
   if (!hasVt) { vtMsg(`El conector "${ML_SERVER}" no tiene la herramienta de VTEX: publicá la versión nueva del servidor (npx wrangler deploy).`, 'bad'); bv.disabled = true; } else vtMsg(vtLabel());
   await dbReady;
   if (hasMk) mkMsg(mkLabel());
+  if (hasAd) adMsg(adLabel());
   let perm = 'prompt';
   try { const P = await window.claude.use('permissions'); perm = P ? await P.state('mcp:' + ML_SERVER).catch(() => 'unavailable') : 'unavailable'; } catch (e) { perm = 'unavailable'; }
   // con permiso ya dado, se trae todo una sola vez por día: la primera vez que alguien abre el tablero
-  AUTO = { mk: hasMk, pub: hasPub, vt: hasVt, tn: hasTn, perm };
+  AUTO = { mk: hasMk, ad: hasAd, pub: hasPub, vt: hasVt, tn: hasTn, perm };
   $id('b-todo').hidden = false;
   if (perm === 'granted') await traerTodo(false);
 }
@@ -2358,7 +2406,7 @@ function drawMkt() {
   mkChips('mk-mets', Object.entries(MK_METS).map(([k, v]) => [k, v[0]]), mkMet, (k) => { mkMet = k; drawMkt(); });
   const { dia, pauta } = mkRows(); const set = (id, t) => { document.getElementById(id).textContent = t; };
   const fs = dia.map((r) => r.f), f0 = d3.min(fs), f1 = d3.max(fs);
-  set('mk-nota', f0 ? `Datos del ${dm(f0)} al ${dm(f1)}. Se usan las fechas Desde y Hasta de arriba; los filtros de canal y envío no se aplican acá. Todavía no incluye la inversión de Meta ni Mercado Ads.` : MK.docs.size ? 'No hay datos de marketing en las fechas elegidas.' : 'Todavía no hay datos. Tocá "Actualizar marketing" en Fuentes de datos.');
+  set('mk-nota', f0 ? `Datos del ${dm(f0)} al ${dm(f1)}. Se usan las fechas Desde y Hasta de arriba; los filtros de canal y envío no se aplican acá. Todavía no incluye la inversión de Meta. Mercado Ads tiene su propia sección.` : MK.docs.size ? 'No hay datos de marketing en las fechas elegidas.' : 'Todavía no hay datos. Tocá "Actualizar marketing" en Fuentes de datos.');
   const ses = mkSum(dia, 'ses'), comp = mkSum(dia, 'comp'), ing = mkSum(dia, 'ing'), inv = mkSum(pauta, 'inv'), pIng = mkSum(pauta, 'ing'), hay = dia.length > 0;
   // ventas reales de las mismas tiendas y los mismos días, para comparar
   const tiendas = new Set(MK_MARCAS.filter((m) => !mkMarca || m === mkMarca).map((m) => MK_TIENDA[m]));
@@ -2840,7 +2888,7 @@ const txtRango = (a, b) => a === b ? `${semana(a)} ${dm(a)}` : `${dm(a)} al ${dm
 // variación con flecha: bueno = 1 si subir es bueno, -1 si es malo, 0 neutro
 function delta(x, y, bueno) {
   const s = el('span', 'dl'); if (y == null) return s;
-  if (!y || !isFinite(x / y)) { s.className = 'dl0'; s.textContent = x ? 'sin ventas antes' : ''; return s; }
+  if (!y || !isFinite(x / y)) { s.className = 'dl0'; s.textContent = x ? 'antes no había' : ''; return s; }
   const v = x / y - 1, r = Math.round(v * 1000) / 10; s.textContent = `${r > 0 ? '▲' : r < 0 ? '▼' : '='} ${Math.abs(r).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
   if (bueno && r) s.classList.add((r > 0) === (bueno > 0) ? 'up' : 'dn'); return s;
 }
@@ -2910,8 +2958,8 @@ function filasEnvio(L, n) {
 }
 
 // ---------- navegación ----------
-const VISTAS = { inicio: 'Inicio', hist: 'Histórico por día', canales: 'Canales', sku: 'Productos', envio: 'Envíos', mkt: 'Tráfico y campañas', din: 'Ventas y marketing', stock: 'Stock y proyección', eventos: 'Eventos', datos: 'Fuentes de datos' };
-const CON_PERIODO = new Set(['inicio', 'canales', 'sku', 'envio', 'mkt', 'din']);
+const VISTAS = { inicio: 'Inicio', hist: 'Histórico por día', canales: 'Canales', sku: 'Productos', envio: 'Envíos', ads: 'Mercado Ads', mkt: 'Tráfico y campañas de Google', din: 'Ventas y marketing', stock: 'Stock y proyección', eventos: 'Eventos', datos: 'Fuentes de datos' };
+const CON_PERIODO = new Set(['ads', 'inicio', 'canales', 'sku', 'envio', 'mkt', 'din']);
 function irA(t) { showTab(t); try { history.replaceState(null, '', '#' + t); } catch (e) {} window.scrollTo(0, 0); }
 function drawVista() {
   if (!state.lineas) return;
@@ -2919,9 +2967,9 @@ function drawVista() {
   chipsDe('per-chips', PERIODOS, state.per, elegirPeriodo);
   const hoy = isoDay(new Date());
   const ult = [state.sync && state.sync.at, state.vtSync && state.vtSync.at, state.tnSync && state.tnSync.at].filter(Boolean).sort().pop(); poner('act-txt', ult ? 'Datos actualizados: ' + fechaHora(ult) : '');
-  poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === hoy ? ` · hoy en curso${ult ? ', con ventas traídas hasta el ' + fechaHora(ult) : ''}` : '') + (P.pa && ['inicio', 'canales', 'din'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : state.desde === hoy ? `Todavía no hay ventas de hoy cargadas${ult ? ' (última actualización: ' + fechaHora(ult) + ')' : ''}. Tocá "Actualizar ahora" para traerlas.` : 'Sin datos en estas fechas');
+  poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === hoy ? ` · hoy en curso${ult ? ', con ventas traídas hasta el ' + fechaHora(ult) : ''}` : '') + (P.pa && ['inicio', 'canales', 'din', 'ads'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : state.desde === hoy ? `Todavía no hay ventas de hoy cargadas${ult ? ' (última actualización: ' + fechaHora(ult) + ')' : ''}. Tocá "Actualizar ahora" para traerlas.` : 'Sin datos en estas fechas');
   $id('b-per-x').hidden = state.per !== 'custom';
-  if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt();
+  if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt(); else if (tabActual === 'ads') drawAds(P);
 }
 $id('b-per-x').addEventListener('click', () => elegirPeriodo('30'));
 $id('b-todo').addEventListener('click', () => traerTodo(true));
@@ -2961,7 +3009,8 @@ function drawInicio(P) {
     kpi('Ventas de las dos tiendas', fM(tt.i), delta(tt.i, ta && ta.i, 1), T.i ? `${fPct(tt.i / T.i)} del total` : '', 'din'),
     kpi('Sesiones', mkSin ? '—' : fInt(M.ses), mkSin ? null : delta(M.ses, MA && MA.n ? MA.ses : null, 1), mkSin ? 'Cargá Marketing en Fuentes de datos' : '', 'mkt'),
     kpi('Conversión', mkSin || !M.ses ? '—' : f2(tt.v / M.ses), mkSin || !M.ses ? null : delta(tt.v / M.ses, MA && MA.ses ? ta.v / MA.ses : null, 1), 'pedidos sobre sesiones', 'din'),
-    kpi('Inversión Google Ads', M.inv ? fCorta(M.inv) : '—', M.inv ? delta(M.inv, MA && MA.n ? MA.inv : null, 0) : null, M.inv && tt.i ? `${fPct(M.inv / tt.i)} de lo vendido en las tiendas` : '', 'din'));
+    kpi('Inversión Google Ads', M.inv ? fCorta(M.inv) : '—', M.inv ? delta(M.inv, MA && MA.n ? MA.inv : null, 0) : null, M.inv && tt.i ? `${fPct(M.inv / tt.i)} de lo vendido en las tiendas` : '', 'din'),
+    (() => { const x = sumarAds(P.a, P.b), y = adPrevio(P) ? sumarAds(P.pa, P.pb) : null, v = ventasML(P.a, P.b); return kpi('Inversión Mercado Ads', x.inv ? fCorta(x.inv) : '—', x.inv ? delta(x.inv, y && y.inv, 0) : null, x.inv && v ? `${fPct(x.inv / v)} de lo vendido en Mercado Libre` : AD.docs.size ? '' : 'Cargá Mercado Ads en Fuentes de datos', 'ads'); })());
   const cs = [...T.c].filter((x) => x[1].i || x[1].u).sort((a, b) => b[1].i - a[1].i);
   $id('t-in-can').replaceChildren(...(cs.length ? cs.map(([c, o]) => fila([barra(c, T.i ? o.i / T.i : 0), fInt(o.v), fCorta(o.i), T.i ? fPct(o.i / T.i) : '—', delta(o.i, A ? ((A.c.get(c) || {}).i || 0) : null, 1)], '', () => { canalDet = c; irA('canales'); })) : [vaciaFila(5, 'Sin ventas en estas fechas.')]));
   const L = lineasDe(P.a, P.b); $id('t-in-sku').replaceChildren(...filasSku(L, 8, T.i)); $id('t-in-env').replaceChildren(...filasEnvio(L, 6));
@@ -2982,39 +3031,181 @@ function drawCanales(P) {
   const K = [kpi('Ingresos', fM(o.i), delta(o.i, a && a.i, 1), a ? `antes ${fM(a.i)}` : ''), kpi('Ventas', fInt(o.v), delta(o.v, a && a.v, 1), ''), kpi('Unidades', fInt(o.u), delta(o.u, a && a.u, 1), ''), kpi('Ticket promedio', o.v ? fARS(o.i / o.v) : '—', o.v && a && a.v ? delta(o.i / o.v, a.i / a.v, 1) : null, '')];
   if (mk && mk.n) K.push(kpi('Sesiones', fInt(mk.ses), delta(mk.ses, mka && mka.n ? mka.ses : null, 1), '', 'mkt'), kpi('Conversión', f2(mk.ses ? o.v / mk.ses : null), mka && mka.ses ? delta(o.v / mk.ses, a.v / mka.ses, 1) : null, 'pedidos sobre sesiones', 'din'));
   if (mk && mk.inv) K.push(kpi('Inversión Google Ads', fCorta(mk.inv), delta(mk.inv, mka && mka.n ? mka.inv : null, 0), o.i ? `${fPct(mk.inv / o.i)} de lo vendido` : '', 'din'));
+  if (c === 'Mercado Libre') { const x = sumarAds(P.a, P.b), y = adPrevio(P) ? sumarAds(P.pa, P.pb) : null, v = ventasML(P.a, P.b); if (x.inv) K.push(kpi('Inversión Mercado Ads', fCorta(x.inv), delta(x.inv, y && y.inv, 0), v ? `${fPct(x.inv / v)} de lo vendido` : '', 'ads')); }
   $id('can-kpis').replaceChildren(...K);
   leyendaComp('can-leg', drawEvol($id('c-can'), P, solo, 220));
   const L = lineasDe(P.a, P.b, c); $id('t-can-sku').replaceChildren(...filasSku(L, 10, o.i)); $id('t-can-env').replaceChildren(...filasEnvio(L, 8));
 }
 $id('b-can-sku').addEventListener('click', () => { state.canalSel = new Set([canalDet]); state.envioSel = null; render(); irA('sku'); });
 
+// ====================================================================
+// Mercado Ads: Product Ads y Display
+// ====================================================================
+// ads/{mes}: { pa: [fecha, id, campaña, impresiones, clics, inversión, ingresos, ingresos directos, unidades, unidades sin publicidad], di: [fecha, id, campaña, impresiones, clics, inversión, ingresos, unidades] }
+// ads/top: anuncios con más inversión en 7, 30 y 90 días, y datos de las campañas (estado, presupuesto, ROAS objetivo)
+const AD_TOOL = 'publicidad_mercadolibre', AD_REVISAR = 15;
+const AD = { docs: new Map(), top: null, at: null, stamp: null, hasta: null };
+let adBusy = false, adMarca = null, adVent = '30', adCamps = [];
+const marcaAd = (n) => { const b = /bebesit/i.test(n), r = /randers/i.test(n); return b && !r ? 'Bebesit' : r && !b ? 'Randers' : 'Otras'; };
+function adMsg(t, k) { const e = $id('ad-msg'); e.textContent = t; e.className = k || ''; }
+const adLabel = () => AD.at ? `Última actualización: ${fechaHora(AD.at)}.` : 'Conector listo. La primera vez trae los últimos 90 días, que es lo máximo que informa Mercado Libre.';
+async function loadAdsDb(meta) {
+  const ids = (meta.ids || []).filter((k) => /^\d{4}-\d{2}$/.test(k));
+  const [top, ...ds] = await Promise.all(['top', ...ids].map((k) => DB.doc('ads/' + k).get()));
+  ds.forEach((x, i) => { if (x.exists) AD.docs.set(ids[i], x.data()); });
+  AD.top = top.exists ? top.data() : null; AD.at = meta.at || null; AD.stamp = meta.stamp || null; AD.hasta = meta.hasta || null;
+}
+async function adPedir(input) { const res = await callML(input, AD_TOOL), p = res && res.payload; if (!p || !Array.isArray(p.filas)) throw { code: 'tool_error', message: 'La respuesta del conector no tiene datos de publicidad.' }; return p; }
+async function syncAds() {
+  if (!MCP || adBusy) return;
+  adBusy = true; const btn = $id('b-ad'); btn.disabled = true;
+  const hoy = isoDay(new Date()), lim = isoAdd(hoy, -89), N = (v) => Math.round((Number(v) || 0) * 100) / 100;
+  // las ventas se siguen asignando a los anuncios unos días después: se vuelven a traer los últimos 15
+  let desde = AD.hasta ? isoAdd(AD.hasta, -AD_REVISAR) : lim; if (desde < lim) desde = lim;
+  const guardar = async (dias, clave, filas, extra) => {
+    const set = new Set(dias), meses = [...new Set(dias.map((d) => d.slice(0, 7)))];
+    for (const mes of meses) {
+      const v = AD.docs.get(mes) || { pa: [], di: [] };
+      const doc = { pa: v.pa || [], di: v.di || [] };
+      doc[clave] = doc[clave].filter((t) => !set.has(JSON.parse(t)[0])).concat(filas.filter((r) => r[0].startsWith(mes)).map((r) => JSON.stringify(r)));
+      if (DB) await DB.doc('ads/' + mes).set(doc);
+      AD.docs.set(mes, doc);
+    }
+    if (extra) Object.assign(AD, extra);
+    AD.stamp = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    if (DB) await DB.doc('estado/ads').set({ ids: [...AD.docs.keys()].sort(), at: AD.at, hasta: AD.hasta, stamp: AD.stamp });
+    drawVista();
+  };
+  try {
+    const dias = rango(desde, hoy);
+    for (let i = 0; i < dias.length; i += 10) {
+      const g = dias.slice(i, i + 10); adMsg(`Trayendo Product Ads: ${dm(g[0])} al ${dm(g[g.length - 1])}…`);
+      const p = await adPedir({ nivel: 'campanas_dia', desde: g[0], hasta: g[g.length - 1] });
+      await guardar(g, 'pa', p.filas.map((r) => [String(r.fecha), String(r.id), String(r.campana), N(r.impresiones), N(r.clics), N(r.inversion), N(r.ingresos_ads), N(r.ingresos_directos), N(r.unidades_ads), N(r.unidades_organicas)]), { hasta: g[g.length - 1] });
+    }
+    adMsg('Trayendo Display…');
+    const di = await adPedir({ nivel: 'display', desde, hasta: hoy });
+    await guardar(dias, 'di', di.filas.flatMap((c) => (c.dias || []).map((r) => [String(r.fecha), String(c.id), String(c.campana), N(r.impresiones), N(r.clics), N(r.inversion), N(r.ingresos_ads), N(r.unidades_ads)])).filter((r) => r[0] >= desde && r[0] <= hoy));
+    adMsg('Trayendo los anuncios con más inversión…');
+    const top = { v: {}, camps: {} };
+    for (const n of [7, 30, 90]) {
+      const a = isoAdd(hoy, -n), b = isoAdd(hoy, -1), ini = a < lim ? lim : a, F = [];
+      for (const offset of [0, 50]) { const p = await adPedir({ nivel: 'anuncios', desde: ini, hasta: b, offset }); F.push(...p.filas); if (p.siguiente_offset == null) break; }
+      top.v[n] = { a: ini, b, f: F.filter((r) => r.inversion > 0).map((r) => JSON.stringify([String(r.mla), String(r.titulo), N(r.inversion), N(r.ingresos_ads), N(r.clics), N(r.impresiones), N(r.unidades_ads), N(r.unidades_organicas), String(r.campana_id ?? '')])) };
+    }
+    const cs = await adPedir({ nivel: 'campanas', desde: isoAdd(hoy, -7), hasta: isoAdd(hoy, -1) });
+    for (const c of cs.filas) top.camps[String(c.id)] = { n: String(c.campana), st: String(c.estado), pre: c.presupuesto ?? null, obj: c.roas_objetivo ?? null };
+    if (DB) await DB.doc('ads/top').set(top);
+    AD.top = top; await guardar([], 'pa', [], { at: new Date().toISOString(), hasta: hoy });
+    adMsg(adLabel(), 'ok');
+  } catch (e) { adMsg(mlError(e).replace('No se pudieron traer las ventas', 'No se pudieron traer los datos de publicidad').replace('Traer ventas nuevas', 'Actualizar Mercado Ads') + (AD.docs.size ? ' Lo ya traído quedó guardado.' : ''), 'bad'); }
+  finally { adBusy = false; btn.disabled = false; }
+}
+$id('b-ad').addEventListener('click', syncAds);
+
+let ADDIA = { k: null, L: [], min: null, max: null, d: new Map() };
+function adsLineas() {
+  const k = AD.stamp + '|' + AD.docs.size; if (ADDIA.k === k) return ADDIA;
+  const L = [], d = new Map();
+  for (const doc of AD.docs.values()) {
+    for (const t of doc.pa || []) { const r = JSON.parse(t); L.push({ t: 'pa', f: r[0], id: r[1], c: r[2], m: marcaAd(r[2]), imp: r[3], clk: r[4], inv: r[5], ing: r[6], dir: r[7], un: r[8], org: r[9] }); }
+    for (const t of doc.di || []) { const r = JSON.parse(t); L.push({ t: 'di', f: r[0], id: r[1], c: r[2], m: marcaAd(r[2]), imp: r[3], clk: r[4], inv: r[5], ing: r[6], dir: 0, un: r[7], org: 0 }); }
+  }
+  for (const l of L) { if (!d.has(l.f)) d.set(l.f, []); d.get(l.f).push(l); }
+  const fs = [...d.keys()].sort(); ADDIA = { k, L, d, min: fs[0] || null, max: fs[fs.length - 1] || null }; return ADDIA;
+}
+const adVacio = () => ({ n: 0, imp: 0, clk: 0, inv: 0, ing: 0, dir: 0, un: 0, org: 0 });
+function sumarAds(a, b, tipo, marca) {
+  const A = adsLineas(), t = adVacio();
+  for (const d of rango(a, b)) for (const l of A.d.get(d) || []) { t.n++; if ((tipo && l.t !== tipo) || (marca && l.m !== marca)) continue; for (const k of ['imp', 'clk', 'inv', 'ing', 'dir', 'un', 'org']) t[k] += l[k]; }
+  return t;
+}
+// solo se compara si hay datos de publicidad para todo el período anterior
+const adPrevio = (P) => !!P.pa && !!adsLineas().min && P.pa >= adsLineas().min;
+const adCubre = (P) => { const m = adsLineas().min; return m && P.a && P.a < m ? ` Mercado Libre informa publicidad desde el ${dm(m)}: los días anteriores no la incluyen.` : ''; };
+const ventasML = (a, b) => { const A = adsLineas(); if (!A.min || !a) return 0; return sumar(a < A.min ? A.min : a, b > A.max ? A.max : b, new Set(['Mercado Libre'])).i; };
+
+function drawAds(P) {
+  chipsDe('ad-marcas', [[null, 'Todas'], ['Randers', 'Randers'], ['Bebesit', 'Bebesit'], ['Otras', 'Otras marcas']], adMarca, (k) => { adMarca = k; drawVista(); });
+  const X = sumarAds(P.a, P.b, 'pa', adMarca), Y = adPrevio(P) ? sumarAds(P.pa, P.pb, 'pa', adMarca) : null, D = sumarAds(P.a, P.b, 'di', adMarca), DY = adPrevio(P) ? sumarAds(P.pa, P.pb, 'di', adMarca) : null, hay = X.n > 0;
+  poner('ad-nota', !AD.docs.size ? 'Todavía no hay datos. Andá a Fuentes de datos y tocá "Actualizar Mercado Ads".' : !hay ? 'No hay datos de publicidad en estas fechas.' + adCubre(P) : 'La marca sale del nombre de la campaña. Los últimos días todavía pueden sumar ventas.' + adCubre(P));
+  const q = (o, f) => o ? f(o) : null, d = (f, s) => hay ? delta(f(X), q(Y, f), s) : null, ro = (o) => o.inv ? o.ing / o.inv : null, ac = (o) => o.ing ? o.inv / o.ing : null, cp = (o) => o.clk ? o.inv / o.clk : null, ct = (o) => o.imp ? o.clk / o.imp : null, cv = (o) => o.clk ? o.un / o.clk : null, pa = (o) => o.un + o.org ? o.un / (o.un + o.org) : null;
+  const v = ventasML(P.a, P.b);
+  $id('ad-kpis').replaceChildren(
+    kpi('Inversión en Product Ads', hay ? fM(X.inv) : '—', d((o) => o.inv, 0), ''),
+    kpi('Ingresos por publicidad', hay ? fM(X.ing) : '—', d((o) => o.ing, 1), hay && X.ing ? `${fPct(X.dir / X.ing)} directos` : ''),
+    kpi('ROAS', f1d(ro(X)), d(ro, 1), 'ingresos por cada $ 1'),
+    kpi('ACOS', ac(X) == null ? '—' : f2(ac(X)), d(ac, -1), 'inversión sobre ingresos por publicidad'),
+    adMarca ? kpi('Unidades por publicidad', hay ? fInt(X.un) : '—', d((o) => o.un, 1), pa(X) == null ? '' : `${fPct(pa(X))} de las unidades`) : kpi('Inversión sobre ventas (TACOS)', v && hay ? f2((X.inv + D.inv) / v) : '—', null, v ? `sobre ${fM(v)} vendidos en Mercado Libre, con Display` : ''),
+    kpi('Clics', hay ? fInt(X.clk) : '—', d((o) => o.clk, 1), cp(X) ? `${fARS(cp(X))} por clic` : ''),
+    kpi('CTR', f2(ct(X)), d(ct, 1), hay ? `${fInt(X.imp)} impresiones` : ''),
+    kpi('Inversión en Display', D.inv ? fCorta(D.inv) : '—', D.inv ? delta(D.inv, DY && DY.inv, 0) : null, D.inv ? `ROAS ${f1d(ro(D))}` : ''));
+  const g = granAuto(P.dias.length), B = agrupar(P.dias, g), F = B.map((p) => sumarAds(p.a, p.b, 'pa', adMarca));
+  const tip = (i) => { const o = F[i]; return o.n ? [`Inversión: ${fARS(o.inv)}`, `Ingresos: ${fARS(o.ing)}`, `ROAS: ${f1d(ro(o))} · ACOS: ${f2(ac(o))}`, `Clics: ${fInt(o.clk)} · ${fARS(cp(o) || 0)} cada uno`] : ['Sin datos']; };
+  serie($id('c-a1'), { P: B, g, vals: F.map((o) => o.inv), tip, alto: 170, color: 'var(--q6)', label: 'Inversión en Product Ads' });
+  serie($id('c-a2'), { P: B, g, vals: F.map((o) => o.ing), tip, alto: 170, label: 'Ingresos por publicidad' });
+  serie($id('c-a3'), { P: B, g, vals: F.map(ro), tip, alto: 170, linea: true, color: 'var(--q12)', eje: (t) => fInt(t), label: 'ROAS' });
+  serie($id('c-a4'), { P: B, g, vals: F.map((o) => o.clk), tip, alto: 170, color: 'var(--q3)', label: 'Clics' });
+  const L = P.dias.length ? P.dias.flatMap((x) => adsLineas().d.get(x) || []).filter((l) => !adMarca || l.m === adMarca) : [], C = AD.top && AD.top.camps || {};
+  const grupo = (t) => d3.rollups(L.filter((l) => l.t === t), (w) => { const o = adVacio(); for (const l of w) for (const k of ['imp', 'clk', 'inv', 'ing', 'dir', 'un', 'org']) o[k] += l[k]; o.id = w[0].id; o.c = (C[o.id] && C[o.id].n) || w[w.length - 1].c; o.m = w[0].m; return o; }, (l) => l.id).map((x) => x[1]).filter((o) => o.inv || o.ing || o.imp).sort((a, b) => b.inv - a.inv);
+  adCamps = grupo('pa');
+  $id('t-ad-c').replaceChildren(...(adCamps.length ? adCamps.map((o) => { const c = C[o.id] || {}; return fila([barra(o.c, X.inv ? o.inv / X.inv : 0, (o.m === 'Otras' ? 'Otra marca' : o.m) + (c.st === 'paused' ? ' · pausada' : '')), fCorta(o.inv), fCorta(o.ing), f1d(ro(o)), c.obj ? f1d(c.obj) : '—', f2(ac(o)), fInt(o.un), fInt(o.clk), f2(ct(o)), cp(o) ? fARS(cp(o)) : '—', c.pre ? fARS(c.pre) : '—']); }) : [vaciaFila(11, 'Sin campañas en estas fechas.')]));
+  const Dd = grupo('di');
+  $id('t-ad-d').replaceChildren(...(Dd.length ? Dd.map((o) => fila([barra(o.c, D.inv ? o.inv / D.inv : 0), fCorta(o.inv), fCorta(o.ing), f1d(ro(o)), fInt(o.imp), fInt(o.clk), cp(o) ? fARS(cp(o)) : '—'])) : [vaciaFila(7, 'Sin campañas de Display en estas fechas.')]));
+  drawAdTop();
+}
+let adTopF = [];
+function drawAdTop() {
+  chipsDe('ad-vent', [['7', '7 días'], ['30', '30 días'], ['90', '90 días']], adVent, (k) => { adVent = k; drawAdTop(); });
+  const V = AD.top && AD.top.v && AD.top.v[adVent], C = AD.top && AD.top.camps || {};
+  poner('ad-top-nota', V ? `Anuncios con más inversión del ${dm(V.a)} al ${dm(V.b)}. Este cuadro usa su propio período, no las fechas de arriba.` : 'Todavía no hay datos.');
+  adTopF = (V ? V.f : []).map((t) => { const r = JSON.parse(t), p = state.pubs[String(r[0]).toUpperCase()]; return { mla: r[0], tit: r[1], inv: r[2], ing: r[3], clk: r[4], imp: r[5], un: r[6], org: r[7], camp: (C[r[8]] && C[r[8]].n) || '', sku: p ? p.skus.join(', ') : '' }; }).filter((x) => !adMarca || (x.camp ? marcaAd(x.camp) : marcaAd(x.tit)) === adMarca).sort((a, b) => b.inv - a.inv);
+  $id('t-ad-t').replaceChildren(...(adTopF.length ? adTopF.slice(0, 50).map((o) => fila([barra(o.sku || o.mla, o.inv / adTopF[0].inv, o.tit), o.mla, fCorta(o.inv), fCorta(o.ing), o.inv ? f1d(o.ing / o.inv) : '—', o.ing ? f2(o.inv / o.ing) : '—', fInt(o.un), fInt(o.org), fInt(o.clk), o.clk ? fARS(o.inv / o.clk) : '—'])) : [vaciaFila(10, 'Sin anuncios con inversión.')]));
+}
+$id('b-ad-csv').addEventListener('click', () => {
+  const t = [['Campaña', 'Marca', 'Inversión', 'Ingresos', 'ROAS', 'ACOS %', 'Unidades', 'Clics', 'Impresiones', 'CPC']].concat(adCamps.map((o) => [clean(o.c), o.m, csvNum(o.inv), csvNum(o.ing), csvNum(o.inv ? o.ing / o.inv : null, 2), csvNum(o.ing ? o.inv / o.ing * 100 : null, 2), o.un, o.clk, o.imp, csvNum(o.clk ? o.inv / o.clk : null)])).map((a) => a.join('\t')).join('\n');
+  saveCSV(t, 'campañas mercado ads', 'ad-csv-msg', 'ad-box');
+});
+$id('b-adt-csv').addEventListener('click', () => {
+  const t = [['MLA', 'SKU', 'Título', 'Campaña', 'Inversión', 'Ingresos', 'ROAS', 'ACOS %', 'Unidades por publicidad', 'Unidades sin publicidad', 'Clics']].concat(adTopF.map((o) => [o.mla, clean(o.sku), clean(o.tit), clean(o.camp), csvNum(o.inv), csvNum(o.ing), csvNum(o.inv ? o.ing / o.inv : null, 2), csvNum(o.ing ? o.inv / o.ing * 100 : null, 2), o.un, o.org, o.clk])).map((a) => a.join('\t')).join('\n');
+  saveCSV(t, 'anuncios mercado ads ' + adVent + ' días', 'ad-csv-msg', 'ad-box');
+});
+
 // ---------- Ventas y marketing ----------
 let dinMarca = null, dinG = null, dinFilas = [];
+const DIN_ML = 'Mercado Libre';
 function dinCalc(a, b) {
+  if (dinMarca === DIN_ML) {
+    const v = sumar(a, b, new Set([DIN_ML])), z = sumarAds(a, b);
+    return { i: v.i, v: v.v, m: z, ses: z.clk, inv: z.inv, conv: z.clk ? z.un / z.clk : null, peso: v.i && z.inv ? z.inv / v.i : null, mer: z.inv ? v.i / z.inv : null, tk: v.v ? v.i / v.v : null, roas: z.inv ? z.ing / z.inv : null, cps: z.clk ? z.inv / z.clk : null };
+  }
   const v = sumar(a, b, tiendasDe(dinMarca)), m = sumarMk(a, b, dinMarca);
   return { i: v.i, v: v.v, m, ses: m.ses, inv: m.inv, conv: m.ses ? v.v / m.ses : null, peso: v.i ? m.inv / v.i : null, mer: m.inv ? v.i / m.inv : null, tk: v.v ? v.i / v.v : null, roas: m.inv ? m.pIng / m.inv : null, cps: m.clk ? m.inv / m.clk : null };
 }
 function drawDin(P) {
-  chipsDe('din-marcas', [[null, 'Las dos'], ...MK_MARCAS.map((m) => [m, m])], dinMarca, (k) => { dinMarca = k; drawVista(); });
+  chipsDe('din-marcas', [[null, 'Las dos tiendas'], ...MK_MARCAS.map((m) => ['' + m, 'Tienda ' + m]), [DIN_ML, DIN_ML]], dinMarca, (k) => { dinMarca = k; drawVista(); });
   const g = dinG || granAuto(P.dias.length); chipsDe('din-g', [['dia', 'Por día'], ['sem', 'Por semana'], ['mes', 'Por mes']], g, (k) => { dinG = k; drawVista(); });
-  const X = dinCalc(P.a, P.b), Y = P.pa ? dinCalc(P.pa, P.pb) : null, hay = X.m.n > 0, hayA = Y && Y.m.n > 0;
-  poner('din-nota', !MK.docs.size ? 'Falta cargar el historial de marketing: andá a Fuentes de datos y tocá "Actualizar marketing". Mientras tanto se ven solo las ventas.' : 'Ventas reales de las tiendas (VTEX y Tiendanube) contra tráfico e inversión de Google Ads. Falta sumar la inversión de Meta, así que el costo publicitario total es mayor.');
+  const X = dinCalc(P.a, P.b), Y = P.pa ? dinCalc(P.pa, P.pb) : null, hay = X.m.n > 0, ml = dinMarca === DIN_ML, hayA = Y && (ml ? adPrevio(P) : Y.m.n > 0);
+  const T = ml ? { ses: 'Clics en anuncios', con: 'Conversión de los anuncios', conS: 'unidades por clic', inv: 'Inversión Mercado Ads' } : { ses: 'Sesiones', con: 'Conversión', conS: 'pedidos sobre sesiones', inv: 'Inversión Google Ads' };
+  poner('din-h1', ml ? 'Ventas en Mercado Libre' : 'Ventas de la tienda'); poner('din-h2', T.inv); poner('din-h3', T.ses); poner('din-h4', `${T.con} (${T.conS})`); poner('din-th', ml ? 'Clics' : 'Sesiones');
+  poner('din-tn', 'La variación es contra la fila anterior en el tiempo. ROAS: ingresos que ' + (ml ? 'Mercado Libre' : 'Analytics') + ' asigna a las campañas sobre su inversión.');
+  poner('din-nota', ml ? (AD.docs.size ? 'Ventas totales de Mercado Libre contra la inversión en Product Ads y Display.' + adCubre(P) : 'Falta cargar Mercado Ads: andá a Fuentes de datos y tocá "Actualizar Mercado Ads".') : !MK.docs.size ? 'Falta cargar el historial de marketing: andá a Fuentes de datos y tocá "Actualizar marketing". Mientras tanto se ven solo las ventas.' : 'Ventas reales de las tiendas (VTEX y Tiendanube) contra tráfico e inversión de Google Ads. Falta sumar la inversión de Meta, así que el costo publicitario total es mayor.');
   $id('din-kpis').replaceChildren(
-    kpi('Ventas de la tienda', fM(X.i), delta(X.i, Y && Y.i, 1), ''), kpi('Pedidos', fInt(X.v), delta(X.v, Y && Y.v, 1), ''),
-    kpi('Sesiones', hay ? fInt(X.ses) : '—', hay ? delta(X.ses, hayA ? Y.ses : null, 1) : null, ''), kpi('Conversión', f2(X.conv), X.conv != null ? delta(X.conv, hayA ? Y.conv : null, 1) : null, 'pedidos sobre sesiones'),
-    kpi('Inversión Google Ads', X.inv ? fCorta(X.inv) : '—', X.inv ? delta(X.inv, hayA ? Y.inv : null, 0) : null, X.cps ? `${fARS(X.cps)} por clic` : ''),
+    kpi(ml ? 'Ventas en Mercado Libre' : 'Ventas de la tienda', fM(X.i), delta(X.i, Y && Y.i, 1), ''), kpi('Pedidos', fInt(X.v), delta(X.v, Y && Y.v, 1), ''),
+    kpi(T.ses, hay ? fInt(X.ses) : '—', hay ? delta(X.ses, hayA ? Y.ses : null, 1) : null, ''), kpi(T.con, f2(X.conv), X.conv != null ? delta(X.conv, hayA ? Y.conv : null, 1) : null, T.conS),
+    kpi(T.inv, X.inv ? fCorta(X.inv) : '—', X.inv ? delta(X.inv, hayA ? Y.inv : null, 0) : null, X.cps ? `${fARS(X.cps)} por clic` : ''),
     kpi('Inversión sobre ventas', X.inv ? fPct(X.peso) : '—', X.inv ? delta(X.peso, hayA && Y.inv ? Y.peso : null, -1) : null, X.mer ? `$ ${f1d(X.mer)} vendidos por cada $ 1` : ''));
   const B = agrupar(P.dias, g), F = B.map((p) => ({ p, ...dinCalc(p.a, p.b) })); dinFilas = F.map((f) => ({ ...f, g }));
-  const tip = (i) => { const f = F[i]; return [`Ventas: ${fARS(f.i)} · ${fInt(f.v)} pedidos`, `Sesiones: ${f.m.n ? fInt(f.ses) : 'sin datos'}`, `Conversión: ${f2(f.conv)}`, `Inversión: ${f.inv ? fARS(f.inv) : 'sin datos'}`]; };
-  serie($id('c-d1'), { P: B, g, vals: F.map((f) => f.i), tip, alto: 170, label: 'Ventas de la tienda' });
-  serie($id('c-d2'), { P: B, g, vals: F.map((f) => f.inv), tip, alto: 170, color: 'var(--q6)', label: 'Inversión en Google Ads', vacio: 'Sin inversión de Google Ads registrada para esta marca y fechas.' });
-  serie($id('c-d3'), { P: B, g, vals: F.map((f) => f.ses), tip, alto: 170, color: 'var(--q3)', label: 'Sesiones' });
+  const tip = (i) => { const f = F[i]; return [`Ventas: ${fARS(f.i)} · ${fInt(f.v)} pedidos`, `${T.ses}: ${f.m.n ? fInt(f.ses) : 'sin datos'}`, `Conversión: ${f2(f.conv)}`, `Inversión: ${f.inv ? fARS(f.inv) : 'sin datos'}`]; };
+  serie($id('c-d1'), { P: B, g, vals: F.map((f) => f.i), tip, alto: 170, label: 'Ventas' });
+  serie($id('c-d2'), { P: B, g, vals: F.map((f) => f.inv), tip, alto: 170, color: 'var(--q6)', label: T.inv, vacio: 'Sin inversión registrada para estas fechas.' });
+  serie($id('c-d3'), { P: B, g, vals: F.map((f) => f.ses), tip, alto: 170, color: 'var(--q3)', label: T.ses });
   serie($id('c-d4'), { P: B, g, vals: F.map((f) => f.conv), tip, alto: 170, linea: true, color: 'var(--q12)', eje: (t) => (t * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%', label: 'Conversión' });
   $id('t-din').replaceChildren(...(F.length ? F.map((f, i) => ({ f, ant: F[i - 1] })).reverse().map(({ f, ant }) => { const ev = eventosEn(f.p.a, f.p.b); const n = el('div'); n.append(el('span', 'tipo', baldeTxt(f.p.k, g))); if (ev.length) n.append(el('small', 'subt', ev.join(', '))); return fila([n, fCorta(f.i), delta(f.i, ant ? ant.i : null, 1), fInt(f.v), f.tk ? fARS(f.tk) : '—', f.m.n ? fInt(f.ses) : '—', f2(f.conv), f.inv ? fCorta(f.inv) : '—', f.inv && f.i ? fPct(f.peso) : '—', f1d(f.roas)], '', g === 'dia' ? () => verDia(f.p.k) : null); }) : [vaciaFila(10, 'Sin datos en estas fechas.')]));
 }
 const csvNum = (x, n) => x == null || !isFinite(x) ? '' : x.toFixed(n || 0).replace('.', ',');
 $id('b-din-csv').addEventListener('click', () => {
-  const t = [['Desde', 'Hasta', 'Ventas $', 'Pedidos', 'Ticket', 'Sesiones', 'Conversión %', 'Inversión Google Ads', 'Inversión / ventas %', 'ROAS Google Ads', 'Eventos']].concat(dinFilas.map((f) => [f.p.a, f.p.b, csvNum(f.i), f.v, csvNum(f.tk), f.m.n ? f.ses : '', csvNum(f.conv && f.conv * 100, 2), f.m.n ? csvNum(f.inv) : '', csvNum(f.inv && f.peso ? f.peso * 100 : null, 2), csvNum(f.roas, 2), clean(eventosEn(f.p.a, f.p.b).join(', '))])).map((a) => a.join('\t')).join('\n');
+  const t = [['Desde', 'Hasta', 'Ventas $', 'Pedidos', 'Ticket', dinMarca === DIN_ML ? 'Clics en anuncios' : 'Sesiones', 'Conversión %', 'Inversión', 'Inversión / ventas %', 'ROAS', 'Eventos']].concat(dinFilas.map((f) => [f.p.a, f.p.b, csvNum(f.i), f.v, csvNum(f.tk), f.m.n ? f.ses : '', csvNum(f.conv && f.conv * 100, 2), f.m.n ? csvNum(f.inv) : '', csvNum(f.inv && f.peso ? f.peso * 100 : null, 2), csvNum(f.roas, 2), clean(eventosEn(f.p.a, f.p.b).join(', '))])).map((a) => a.join('\t')).join('\n');
   saveCSV(t, 'ventas y marketing ' + (dinMarca || 'las dos tiendas'), 'din-msg', 'din-box');
 });
 
@@ -3029,14 +3220,14 @@ function drawHist() {
   chipsDe('hist-met', [['i', 'Ingresos'], ['v', 'Ventas'], ['u', 'Unidades']], histMet, (k) => { histMet = k; drawHist(); });
   const fd = $id('hist-fecha'); fd.min = D.min; fd.max = D.max; fd.value = histDia || '';
   const dias = rango(D.min, D.max).filter((d) => histG !== 'dia' || histMes === 'todos' || d.startsWith(histMes));
-  const B = agrupar(dias, histG), F = B.map((p) => ({ p, s: sumar(p.a, p.b), m: sumarMk(p.a, p.b) })).reverse(), tot = sumar(dias[0], dias[dias.length - 1]), totM = sumarMk(dias[0], dias[dias.length - 1]);
+  const B = agrupar(dias, histG), F = B.map((p) => ({ p, s: sumar(p.a, p.b), m: sumarMk(p.a, p.b), z: sumarAds(p.a, p.b) })).reverse(), tot = sumar(dias[0], dias[dias.length - 1]), totM = sumarMk(dias[0], dias[dias.length - 1]);
   const C = [...tot.c].filter((x) => x[1].v).sort((a, b) => b[1].i - a[1].i).map((x) => x[0]), hoy = isoDay(new Date()); histF = { F, C, g: histG };
   const val = histMet === 'i' ? fCorta : fInt, pd = (o) => o.u + o.dev ? fPct(o.dev / (o.u + o.dev)) : '—';
-  const cab = el('tr'); ['Fecha', 'Ingresos', 'Ventas', 'Unidades', 'Ticket', 'Devol.', 'Sesiones', 'Inv. Google', ...C].forEach((t, i) => cab.append(el('th', i ? 'r' : '', t))); $id('t-hist-h').replaceChildren(cab);
-  const celdas = (s, m) => [fCorta(s.i), fInt(s.v), fInt(s.u), s.v ? fARS(s.i / s.v) : '—', pd(s), m.n ? fInt(m.ses) : '—', m.inv ? fCorta(m.inv) : '—'];
-  $id('t-hist').replaceChildren(fila(['Total', ...celdas(tot, totM), ...C.map((c) => val(tot.c.get(c)[histMet]))], 'tot'), ...F.map(({ p, s, m }) => {
+  const cab = el('tr'); ['Fecha', 'Ingresos', 'Ventas', 'Unidades', 'Ticket', 'Devol.', 'Sesiones', 'Inv. Google', 'Inv. Mercado Ads', ...C].forEach((t, i) => cab.append(el('th', i ? 'r' : '', t))); $id('t-hist-h').replaceChildren(cab);
+  const celdas = (s, m, z) => [fCorta(s.i), fInt(s.v), fInt(s.u), s.v ? fARS(s.i / s.v) : '—', pd(s), m.n ? fInt(m.ses) : '—', m.inv ? fCorta(m.inv) : '—', z.inv ? fCorta(z.inv) : '—'];
+  $id('t-hist').replaceChildren(fila(['Total', ...celdas(tot, totM, sumarAds(dias[0], dias[dias.length - 1])), ...C.map((c) => val(tot.c.get(c)[histMet]))], 'tot'), ...F.map(({ p, s, m, z }) => {
     const n = el('div'); n.append(el('span', 'tipo', baldeTxt(p.k, histG))); const sub = (p.b === hoy ? ['en curso'] : []).concat(eventosEn(p.a, p.b)); if (sub.length) n.append(el('small', 'subt', sub.join(' · ')));
-    return fila([n, ...celdas(s, m), ...C.map((c) => { const y = s.c.get(c); return y && y.v ? val(y[histMet]) : sinDato(c, p.a) && sinDato(c, p.b) ? '—' : '0'; })], histG === 'dia' && p.k === histDia ? 'sel' : '', histG === 'dia' ? () => { histDia = p.k; drawHist(); $id('hist-dia').scrollIntoView({ block: 'start' }); } : histG === 'mes' ? () => { histMes = p.k; histG = 'dia'; drawHist(); } : null);
+    return fila([n, ...celdas(s, m, z), ...C.map((c) => { const y = s.c.get(c); return y && y.v ? val(y[histMet]) : sinDato(c, p.a) && sinDato(c, p.b) ? '—' : '0'; })], histG === 'dia' && p.k === histDia ? 'sel' : '', histG === 'dia' ? () => { histDia = p.k; drawHist(); $id('hist-dia').scrollIntoView({ block: 'start' }); } : histG === 'mes' ? () => { histMes = p.k; histG = 'dia'; drawHist(); } : null);
   }));
   poner('hist-nota', histG === 'dia' ? 'Tocá un día para ver el detalle. "—" es que no hay datos de ese canal para esa fecha; "0" es que no vendió.' : histG === 'mes' ? 'Tocá un mes para ver sus días. "—" es que no hay datos.' : '"—" es que no hay datos.');
   drawDia();
@@ -3048,12 +3239,14 @@ function drawDia() {
   const ev = eventosEn(d, d); poner('dia-sub', (a ? `Comparado con el ${semana(ant)} ${dm(ant)}.` : 'Sin datos de la semana anterior para comparar.') + (ev.length ? ' Evento: ' + ev.join(', ') + '.' : '') + (d === isoDay(new Date()) ? ' El día está en curso.' : ''));
   $id('b-dia-ant').disabled = d <= D.min; $id('b-dia-sig').disabled = d >= D.max;
   $id('dia-kpis').replaceChildren(kpi('Ingresos', fCorta(s.i), delta(s.i, a && a.i, 1), ''), kpi('Ventas', fInt(s.v), delta(s.v, a && a.v, 1), ''), kpi('Unidades', fInt(s.u), delta(s.u, a && a.u, 1), ''), kpi('Ticket promedio', s.v ? fARS(s.i / s.v) : '—', s.v && a && a.v ? delta(s.i / s.v, a.i / a.v, 1) : null, ''),
-    kpi('Sesiones de las tiendas', m.n ? fInt(m.ses) : '—', null, m.ses ? `${f2(ti.v / m.ses)} de conversión` : ''), kpi('Inversión Google Ads', m.inv ? fCorta(m.inv) : '—', null, m.inv && ti.i ? `${fPct(m.inv / ti.i)} de lo vendido en las tiendas` : ''));
+    kpi('Sesiones de las tiendas', m.n ? fInt(m.ses) : '—', null, m.ses ? `${f2(ti.v / m.ses)} de conversión` : ''), kpi('Inversión Google Ads', m.inv ? fCorta(m.inv) : '—', null, m.inv && ti.i ? `${fPct(m.inv / ti.i)} de lo vendido en las tiendas` : ''),
+    (() => { const z = sumarAds(d, d), v = ventasML(d, d); return kpi('Inversión Mercado Ads', z.inv ? fCorta(z.inv) : '—', null, z.inv && v ? `${fPct(z.inv / v)} de lo vendido en Mercado Libre` : ''); })());
   const cs = [...s.c].filter((x) => x[1].v).sort((x, y) => y[1].i - x[1].i);
   $id('t-dia-can').replaceChildren(...(cs.length ? cs.map(([c, o]) => fila([barra(c, s.i ? o.i / s.i : 0), fInt(o.v), fCorta(o.i), delta(o.i, a ? ((a.c.get(c) || {}).i || 0) : null, 1)])) : [vaciaFila(4, 'Sin ventas ese día.')]));
   $id('t-dia-sku').replaceChildren(...filasSku(L, 10, s.i)); $id('t-dia-env').replaceChildren(...filasEnvio(L, 8));
-  const cam = []; for (const q of MK_MARCAS) { const doc = MK.docs.get(mkId(q, d.slice(0, 7))); for (const t of (doc && doc.pauta) || []) { const r = JSON.parse(t); if (r[0] === d) cam.push(fila([barra(r[1], m.inv ? r[2] / m.inv : 0, q), fCorta(r[2]), fInt(r[3]), fCorta(r[6])])); } }
-  $id('t-dia-cam').replaceChildren(...(cam.length ? cam : [vaciaFila(4, 'Sin campañas de Google Ads registradas ese día.')]));
+  const cam = []; for (const q of MK_MARCAS) { const doc = MK.docs.get(mkId(q, d.slice(0, 7))); for (const t of (doc && doc.pauta) || []) { const r = JSON.parse(t); if (r[0] === d) cam.push(fila([barra(r[1], m.inv ? r[2] / m.inv : 0, 'Google Ads, ' + q), fCorta(r[2]), fInt(r[3]), fCorta(r[6])])); } }
+  const zs = (adsLineas().d.get(d) || []).filter((l) => l.inv).sort((x, y) => y.inv - x.inv), zt = d3.sum(zs, (l) => l.inv); for (const l of zs) cam.push(fila([barra(l.c, l.inv / zt, l.t === 'pa' ? 'Mercado Ads, Product Ads' : 'Mercado Ads, Display'), fCorta(l.inv), fInt(l.clk), fCorta(l.ing)]));
+  $id('t-dia-cam').replaceChildren(...(cam.length ? cam : [vaciaFila(4, 'Sin campañas registradas ese día.')]));
 }
 $id('hist-mes').addEventListener('change', (e) => { histMes = e.target.value; drawHist(); });
 $id('hist-fecha').addEventListener('change', (e) => { if (e.target.value) { histDia = e.target.value; histMes = histDia.slice(0, 7); histG = 'dia'; drawHist(); } });
@@ -3061,7 +3254,7 @@ $id('b-dia-ant').addEventListener('click', () => { histDia = isoAdd(histDia, -1)
 $id('b-dia-sig').addEventListener('click', () => { histDia = isoAdd(histDia, 1); histMes = histDia.slice(0, 7); drawHist(); });
 $id('b-dia-x').addEventListener('click', () => { histDia = null; drawHist(); });
 $id('b-hist-csv').addEventListener('click', () => {
-  const { F, C, g } = histF; const t = [['Desde', 'Hasta', 'Ingresos', 'Ventas', 'Unidades', 'Unidades devueltas', 'Sesiones', 'Inversión Google Ads', ...C.flatMap((c) => [c + ' $', c + ' ventas', c + ' unid.'])]].concat(F.map(({ p, s, m }) => [p.a, p.b, csvNum(s.i), s.v, s.u, s.dev, m.n ? m.ses : '', m.n ? csvNum(m.inv) : '', ...C.flatMap((c) => { const y = s.c.get(c); return y && y.v ? [csvNum(y.i), y.v, y.u] : sinDato(c, p.a) && sinDato(c, p.b) ? ['', '', ''] : [0, 0, 0]; })])).map((a) => a.join('\t')).join('\n');
+  const { F, C, g } = histF; const t = [['Desde', 'Hasta', 'Ingresos', 'Ventas', 'Unidades', 'Unidades devueltas', 'Sesiones', 'Inversión Google Ads', 'Inversión Mercado Ads', ...C.flatMap((c) => [c + ' $', c + ' ventas', c + ' unid.'])]].concat(F.map(({ p, s, m, z }) => [p.a, p.b, csvNum(s.i), s.v, s.u, s.dev, m.n ? m.ses : '', m.n ? csvNum(m.inv) : '', z.n ? csvNum(z.inv) : '', ...C.flatMap((c) => { const y = s.c.get(c); return y && y.v ? [csvNum(y.i), y.v, y.u] : sinDato(c, p.a) && sinDato(c, p.b) ? ['', '', ''] : [0, 0, 0]; })])).map((a) => a.join('\t')).join('\n');
   saveCSV(t, 'historico por ' + ({ dia: 'dia', sem: 'semana', mes: 'mes' })[g], 'hist-msg', 'hist-box');
 });
 
