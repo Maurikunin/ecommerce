@@ -513,9 +513,20 @@ async function publicidadML(env, args) {
     throw adsPermiso(e);
   }
 }
+async function displayML(env, desde, hasta) {
+  const ctas = await adsCuentas(env, 'DISPLAY'); if (!ctas.length) return { canal: 'Mercado Ads (Display)', desde, hasta, filas: [] };
+  const h = { 'content-type': 'application/json', 'api-version': '1' }, base = `/advertising/advertisers/${ctas[0].advertiser_id}/display/campaigns`;
+  const r = await mlGet(env, base + '?sort_by=end_date&sort_order=desc', h);
+  const act = (r.results || []).filter((c) => String(c.start_date || '').slice(0, 10) <= hasta && (!c.end_date || String(c.end_date).slice(0, 10) >= desde)).slice(0, 30);
+  const filas = await Promise.all(act.map(async (c) => {
+    let m = {}; try { m = await mlGet(env, `${base}/${c.id}/metrics?date_from=${desde}&date_to=${hasta}`, h); } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
+    return { id: c.id, campana: c.name || '', marca: marcaDe(c.name), tipo: c.type || '', estado: c.status || '', inicio: String(c.start_date || '').slice(0, 10), fin: String(c.end_date || '').slice(0, 10), resumen: m.summary || null, dias: m.metrics || [] };
+  }));
+  return { canal: 'Mercado Ads (Display)', cuenta: ctas[0].advertiser_id, desde, hasta, total: (r.results || []).length, filas };
+}
 async function publicidadLeer(env, args) {
   const nivel = (args && args.nivel) || 'dia';
-  if (!['cuentas', 'dia', 'campanas', 'anuncios'].includes(nivel)) throw new ToolError('"nivel" tiene que ser cuentas, dia, campanas o anuncios.');
+  if (!['cuentas', 'dia', 'campanas', 'campanas_dia', 'anuncios', 'display'].includes(nivel)) throw new ToolError('"nivel" tiene que ser cuentas, dia, campanas, campanas_dia, anuncios o display.');
     if (nivel === 'cuentas') {
       const cuentas = [];
       for (const t of Object.keys(ADS_TIPOS)) for (const a of await adsCuentas(env, t)) cuentas.push({ tipo: ADS_TIPOS[t], id: a.advertiser_id, sitio: a.site_id, nombre: a.advertiser_name || a.account_name || '' });
@@ -524,14 +535,32 @@ async function publicidadLeer(env, args) {
     const desde = args && args.desde, hasta = (args && args.hasta) || desde;
     checkFechas(desde, hasta);
     if ((Date.parse(hasta) - Date.parse(desde)) / 86400000 >= 90) throw new ToolError('Mercado Ads informa hasta 90 días para atrás: pedí un rango más corto.');
+    if (nivel === 'display') return displayML(env, desde, hasta);
     if (!ADS_CTA) ADS_CTA = await adsCuentas(env, 'PADS');
     const ctas = ADS_CTA.filter((a) => a.site_id === 'MLA'); if (!ctas.length) { ADS_CTA = null; throw new ToolError('Esta cuenta de Mercado Libre no tiene Product Ads habilitado (Mi perfil > Publicidad).'); }
     const cuenta = args && args.cuenta ? ctas.find((a) => String(a.advertiser_id) === String(args.cuenta)) : ctas[0];
     if (!cuenta) throw new ToolError('No encontré esa cuenta de publicidad.');
+    if (nivel === 'campanas_dia') {
+      // una consulta por día: así se puede armar cualquier período y separar las marcas por el nombre de la campaña
+      const dias = []; for (let t = Date.parse(desde); t <= Date.parse(hasta); t += 86400000) dias.push(new Date(t).toISOString().slice(0, 10));
+      if (dias.length > 10) throw new ToolError('Para "campanas_dia" pedí hasta 10 días por vez.');
+      const porDia = await Promise.all(dias.map(async (d) => {
+        const out = []; let off = 0, total = 1;
+        while (off < total && off < 500) {
+          const q = new URLSearchParams({ limit: String(ADS_PAGE), offset: String(off), date_from: d, date_to: d, metrics: ADS_METRICAS });
+          const r = await mlGet(env, `/advertising/${cuenta.site_id}/advertisers/${cuenta.advertiser_id}/product_ads/campaigns/search?` + q.toString(), { 'api-version': '2' });
+          const res = r.results || []; total = (r.paging && r.paging.total) || res.length; if (!res.length) break; off += res.length;
+          for (const x of res) { const k = adsKpi(x.metrics || x); if (k.impresiones || k.inversion || k.ingresos_ads || k.unidades_ads) out.push({ fecha: d, id: x.id, campana: x.name || '', marca: marcaDe(x.name), estado: x.status || '', ...k }); }
+        }
+        return out;
+      }));
+      return { canal: 'Mercado Ads (Product Ads)', cuenta: cuenta.advertiser_id, nivel, desde, hasta, filas: porDia.flat() };
+    }
     const offset = Math.max(0, parseInt((args && args.offset) || 0, 10) || 0);
     const limit = nivel === 'dia' ? 100 : ADS_PAGE;
     const q = new URLSearchParams({ limit: String(limit), offset: String(offset), date_from: desde, date_to: hasta, metrics: ADS_METRICAS });
     if (nivel === 'dia') q.set('aggregation_type', 'DAILY');
+    if (nivel === 'anuncios') { q.set('sort_by', 'cost'); q.set('sort', 'desc'); } // los de más inversión primero
     const rec = nivel === 'anuncios' ? 'ads' : 'campaigns';
     const r = await mlGet(env, `/advertising/${cuenta.site_id}/advertisers/${cuenta.advertiser_id}/product_ads/${rec}/search?` + q.toString(), { 'api-version': '2' });
     const res = r.results || [];
@@ -735,8 +764,8 @@ const TOOLS = [
   },
   {
     name: 'publicidad_mercadolibre', title: 'Publicidad de Mercado Libre (Mercado Ads)',
-    description: 'KPIs de Product Ads: impresiones, clics, inversión, ingresos por publicidad (directos e indirectos), unidades, CTR, CPC, ACOS y ROAS. "nivel": "dia" (total por día), "campanas", "anuncios" (por MLA) o "cuentas" (qué productos de publicidad tiene la cuenta). Hasta 90 días para atrás. Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
-    inputSchema: { type: 'object', properties: { nivel: { type: 'string', enum: ['dia', 'campanas', 'anuncios', 'cuentas'] }, ...RANGO, offset: { type: 'integer', minimum: 0 }, cuenta: { type: 'string', description: 'ID de la cuenta de publicidad, si hay más de una.' } } },
+    description: 'KPIs de Product Ads: impresiones, clics, inversión, ingresos por publicidad (directos e indirectos), unidades, CTR, CPC, ACOS y ROAS. "nivel": "dia" (total por día), "campanas" (total del período), "campanas_dia" (cada campaña por día, hasta 10 días por vez), "anuncios" (por MLA, de mayor a menor inversión), "display" (campañas de Display) o "cuentas" (qué productos de publicidad tiene la cuenta). Hasta 90 días para atrás. Si "siguiente_offset" no es null, volvé a llamar con ese offset.',
+    inputSchema: { type: 'object', properties: { nivel: { type: 'string', enum: ['dia', 'campanas', 'campanas_dia', 'anuncios', 'display', 'cuentas'] }, ...RANGO, offset: { type: 'integer', minimum: 0 }, cuenta: { type: 'string', description: 'ID de la cuenta de publicidad, si hay más de una.' } } },
     annotations: { readOnlyHint: true, openWorldHint: true }
   },
   {
@@ -783,7 +812,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.5.1' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.6.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
