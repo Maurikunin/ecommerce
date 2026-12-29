@@ -108,7 +108,7 @@ async function mlToken(env, params) {
 // 100.000 lecturas de KV por día y cada llamada hace decenas de consultas a Mercado Libre.
 let ML_TOK = null, ML_TOK_LEIDO = 0;
 async function saveTokens(env, t) {
-  const tok = { access_token: t.access_token, refresh_token: t.refresh_token, user_id: t.user_id, expires_at: Date.now() + (t.expires_in || 21600) * 1000 - 300000 };
+  const tok = { access_token: t.access_token, refresh_token: t.refresh_token, user_id: t.user_id, scope: String(t.scope || ''), expires_at: Date.now() + (t.expires_in || 21600) * 1000 - 300000 };
   await env.KV.put('tokens', JSON.stringify(tok));
   ML_TOK = tok; ML_TOK_LEIDO = Date.now();
 }
@@ -131,7 +131,7 @@ async function mlGet(env, path, extra) {
   const go = (t) => fetch(ML_API + path, { headers: { authorization: 'Bearer ' + t.access_token, accept: 'application/json', ...(extra || {}) } });
   let r = await go(await accessToken(env));
   if (r.status === 401) r = await go(await accessToken(env, true)); // token revocado antes de tiempo: un reintento
-  if (!r.ok) { const e = new ToolError(`Mercado Libre respondió ${r.status} en ${path.split('?')[0]}`); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new ToolError(`Mercado Libre respondió ${r.status} en ${path.split('?')[0]}`); e.status = r.status; const j = await r.json().catch(() => ({})); e.detalle = [j.code || j.error, j.message].filter((x) => typeof x === 'string').join(': ').slice(0, 200); throw e; }
   if (r.status === 204) return {};
   return r.json();
 }
@@ -482,7 +482,13 @@ async function adsCuentas(env, tipo) {
   try { const r = await mlGet(env, '/advertising/advertisers?product_id=' + tipo, { 'content-type': 'application/json', 'api-version': '1' }); return r.advertisers || []; }
   catch (e) { if (e.status === 404) return []; throw e; } // 404 = ese producto no está habilitado en la cuenta
 }
-const adsPermiso = (e) => (e.status === 401 || e.status === 403) ? new ToolError('Mercado Libre no deja leer la publicidad: a la aplicación le falta el permiso de Publicidad. Activalo en "Mis aplicaciones" y volvé a autorizar la cuenta (/auth/start).') : e;
+// el permiso se puede haber agregado después de emitir el token: se renueva una vez y se reintenta
+let ADS_RENOVADO = 0;
+const adsPermiso = (e) => {
+  if (e.status !== 401 && e.status !== 403) return e;
+  const sc = (ML_TOK && ML_TOK.scope) || '';
+  return new ToolError(`Mercado Libre no deja leer la publicidad (${e.status}${e.detalle ? ', ' + e.detalle : ''}). Permisos de la autorización actual: ${sc || 'no informados'}. Si la aplicación ya tiene el permiso de Publicidad guardado, volvé a autorizar la cuenta principal en /auth/start.`);
+};
 function adsKpi(m) {
   m = m || {}; const n = (k) => Number(m[k]) || 0;
   const cost = n('cost'), clicks = n('clicks'), prints = n('prints'), ventas = n('total_amount'), unid = n('units_quantity');
@@ -497,9 +503,19 @@ function adsKpi(m) {
   };
 }
 async function publicidadML(env, args) {
+  try { return await publicidadLeer(env, args); }
+  catch (e) {
+    if (e.status !== 401 && e.status !== 403) throw e;
+    if (Date.now() - ADS_RENOVADO > 60 * 60 * 1000) {
+      ADS_RENOVADO = Date.now(); await accessToken(env, true);
+      try { return await publicidadLeer(env, args); } catch (e2) { throw adsPermiso(e2); }
+    }
+    throw adsPermiso(e);
+  }
+}
+async function publicidadLeer(env, args) {
   const nivel = (args && args.nivel) || 'dia';
   if (!['cuentas', 'dia', 'campanas', 'anuncios'].includes(nivel)) throw new ToolError('"nivel" tiene que ser cuentas, dia, campanas o anuncios.');
-  try {
     if (nivel === 'cuentas') {
       const cuentas = [];
       for (const t of Object.keys(ADS_TIPOS)) for (const a of await adsCuentas(env, t)) cuentas.push({ tipo: ADS_TIPOS[t], id: a.advertiser_id, sitio: a.site_id, nombre: a.advertiser_name || a.account_name || '' });
@@ -527,7 +543,6 @@ async function publicidadML(env, args) {
     });
     const total = (r.paging && r.paging.total) || filas.length, next = offset + res.length;
     return { canal: 'Mercado Ads (Product Ads)', cuenta: cuenta.advertiser_id, cuentas: ctas.length, nivel, desde, hasta, total, siguiente_offset: res.length && next < total ? next : null, filas };
-  } catch (e) { throw adsPermiso(e); }
 }
 
 // =====================================================================
@@ -768,7 +783,7 @@ async function handle(m, env, origin) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.5.0' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
+      return ok({ protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ventas-randers', version: '2.5.1' }, instructions: 'Ventas de Mercado Libre, de la tienda VTEX (Tienda Randers) y de Tiendanube (Tienda Bebesit). Fechas AAAA-MM-DD en hora de Argentina; paginá con siguiente_offset (Mercado Libre) o siguiente_pagina (VTEX).' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
