@@ -234,6 +234,14 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; margin
 .dl { font-weight: 600; color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dl0 { color: var(--muted); font-weight: 400; }
 #ad-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#con-lista { display: flex; flex-direction: column; gap: 24px; }
+.con > summary { list-style: none; cursor: pointer; } .con > summary::-webkit-details-marker { display: none; }
+.con > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.con-h { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; } .con-h::after { content: '+'; color: var(--muted); font-size: 18px; line-height: 1; } .con[open] .con-h::after { content: '−'; }
+.con-h b { font-weight: 600; font-size: 15px; } .con-a { font-size: 13px; color: var(--muted); } .con.alta .con-a { color: var(--bad); font-weight: 600; }
+.con-c { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; } .con-c > p { max-width: 80ch; } .con-c > .btn { align-self: flex-start; }
+.con-c td .btn-link { font-weight: 600; white-space: nowrap; }
+.con-in { list-style: none; margin: 0; padding: 0; } .con-in button { all: unset; cursor: pointer; display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 12px; padding: 8px 0; width: 100%; box-sizing: border-box; border-top: 1px solid var(--line); } .con-in li:first-child button { border-top: 0; } .con-in button:hover b { color: var(--accent); } .con-in button:focus-visible { outline: 2px solid var(--accent); } .con-in b { font-weight: 500; }
 .grid.par { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .par .subt { max-width: 32ch; }
 .dl.up { color: var(--good); } .dl.dn { color: var(--bad); }
@@ -267,7 +275,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
   .tab { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; }
   .main { padding-top: 14px; } .hero { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 720px) { .rank td, .rank th { padding-inline: 5px; } #t-in-can td:nth-child(4), #tab-inicio .par section:first-child th:nth-child(4), #t-in-sku td:nth-child(4), #tab-inicio .par section:last-child th:nth-child(4) { display: none; } .cuatro { grid-template-columns: minmax(0, 1fr); } .subt { max-width: 17ch; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi .v { font-size: 1.25rem; } .fijo td:first-child { white-space: normal; min-width: 96px; } }
+@media (max-width: 720px) { .con-h { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; } .con-a { grid-column: 1 / -1; } .con-in button { grid-template-columns: minmax(0, 1fr); gap: 2px; } .rank td, .rank th { padding-inline: 5px; } #t-in-can td:nth-child(4), #tab-inicio .par section:first-child th:nth-child(4), #t-in-sku td:nth-child(4), #tab-inicio .par section:last-child th:nth-child(4) { display: none; } .cuatro { grid-template-columns: minmax(0, 1fr); } .subt { max-width: 17ch; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi .v { font-size: 1.25rem; } .fijo td:first-child { white-space: normal; min-width: 96px; } }
 </style>
 
 <div class="wrap">
@@ -276,6 +284,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     <div class="tabs" role="tablist" aria-label="Secciones">
 <span class="gt">General</span>
 <button type="button" class="tab" role="tab" id="tb-inicio" aria-controls="tab-inicio" aria-selected="true" data-tab="inicio">Inicio</button>
+<button type="button" class="tab" role="tab" id="tb-conc" aria-controls="tab-conc" aria-selected="false" data-tab="conc">Conclusiones</button>
 <button type="button" class="tab" role="tab" id="tb-hist" aria-controls="tab-hist" aria-selected="false" data-tab="hist">Histórico</button>
 <span class="gt">Ventas</span>
 <button type="button" class="tab" role="tab" id="tb-canales" aria-controls="tab-canales" aria-selected="false" data-tab="canales">Canales</button>
@@ -308,6 +317,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
     </section>
     <p class="note" id="in-aviso" hidden></p>
     <section class="kpis" id="in-kpis" aria-label="Indicadores de ventas"></section>
+    <section class="card" id="in-con-c"><div class="bh"><h2>Para mirar primero</h2><button type="button" class="btn-link" data-ir="conc">Ver conclusiones</button></div><ul class="con-in" id="in-con"></ul></section>
     <section class="bloque"><div class="bh"><h2>Marketing</h2><button type="button" class="btn-link" data-ir="din">Ver ventas y marketing</button></div><div class="kpis" id="in-mk"></div></section>
     <div class="grid par">
       <section class="card">
@@ -323,6 +333,13 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
         <div class="bh"><h2>Envíos</h2><button type="button" class="btn-link" data-ir="envio">Ver envíos</button></div>
         <div class="tx"><table class="rank"><thead><tr><th>Tipo</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody id="t-in-env"></tbody></table></div>
       </section>
+  </div>
+
+  <div class="tabpanel" id="tab-conc" role="tabpanel" aria-labelledby="tb-conc" hidden>
+    <p class="note">Se arman solas con los últimos 30 días completos y se recalculan cada vez que entran datos. Dentro de cada grupo van primero las que mueven más plata. Tocá una para ver los productos y qué hacer.</p>
+    <div class="bh"><div class="controls" id="con-areas"></div><div class="exp"><button type="button" class="btn ghost" id="b-con-csv">Descargar CSV</button><span class="exp-msg" id="con-msg" role="status"></span></div></div>
+    <textarea class="exp-box" id="con-box" readonly hidden aria-label="Contenido para copiar"></textarea>
+    <div id="con-lista"></div>
   </div>
 
   <div class="tabpanel" id="tab-canales" role="tabpanel" aria-labelledby="tb-canales" hidden>
@@ -502,6 +519,12 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--accent-soft); }
       <li><b>Una vez por día:</b> la primera vez que alguien abre el tablero en el día se trae todo. Las demás veces se muestra lo guardado.</li>
       <li><b>Antes de tiempo:</b> "Actualizar ahora", arriba a la derecha, vuelve a traer las ventas y el marketing en el momento.</li>
       <li><b>Si se corta:</b> la fuente que quedó incompleta se retoma la próxima vez que se abre.</li>
+    </ul>
+    <h3>Conclusiones</h3>
+    <ul>
+      <li><b>Días comunes:</b> para comparar productos, precios y canales se sacan los días de los eventos cargados en Eventos, que deforman todo.</li>
+      <li><b>Códigos nuevos:</b> ARG-404 y ARG-404-X, o BKE-JC y BKE-N-JC, se cuentan como el mismo producto.</li>
+      <li><b>Stock:</b> si la planilla no es de hoy, se le resta lo vendido desde que se cargó. Si da negativo, hubo ingresos de mercadería y no se usa.</li>
     </ul>
     <h3>Comparaciones</h3>
     <ul>
@@ -2958,7 +2981,7 @@ function filasEnvio(L, n) {
 }
 
 // ---------- navegación ----------
-const VISTAS = { inicio: 'Inicio', hist: 'Histórico por día', canales: 'Canales', sku: 'Productos', envio: 'Envíos', ads: 'Mercado Ads', mkt: 'Tráfico y campañas de Google', din: 'Ventas y marketing', stock: 'Stock y proyección', eventos: 'Eventos', datos: 'Fuentes de datos' };
+const VISTAS = { inicio: 'Inicio', conc: 'Conclusiones', hist: 'Histórico por día', canales: 'Canales', sku: 'Productos', envio: 'Envíos', ads: 'Mercado Ads', mkt: 'Tráfico y campañas de Google', din: 'Ventas y marketing', stock: 'Stock y proyección', eventos: 'Eventos', datos: 'Fuentes de datos' };
 const CON_PERIODO = new Set(['ads', 'inicio', 'canales', 'sku', 'envio', 'mkt', 'din']);
 function irA(t) { showTab(t); try { history.replaceState(null, '', '#' + t); } catch (e) {} window.scrollTo(0, 0); }
 function drawVista() {
@@ -2969,7 +2992,7 @@ function drawVista() {
   const ult = [state.sync && state.sync.at, state.vtSync && state.vtSync.at, state.tnSync && state.tnSync.at].filter(Boolean).sort().pop(); poner('act-txt', ult ? 'Datos actualizados: ' + fechaHora(ult) : '');
   poner('per-txt', P.dias.length ? txtRango(P.a, P.b) + (P.b === hoy ? ` · hoy en curso${ult ? ', con ventas traídas hasta el ' + fechaHora(ult) : ''}` : '') + (P.pa && ['inicio', 'canales', 'din', 'ads'].includes(tabActual) ? ` · comparado con ${txtRango(P.pa, P.pb)}` : '') : state.desde === hoy ? `Todavía no hay ventas de hoy cargadas${ult ? ' (última actualización: ' + fechaHora(ult) + ')' : ''}. Tocá "Actualizar ahora" para traerlas.` : 'Sin datos en estas fechas');
   $id('b-per-x').hidden = state.per !== 'custom';
-  if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt(); else if (tabActual === 'ads') drawAds(P);
+  if (tabActual === 'inicio') drawInicio(P); else if (tabActual === 'canales') drawCanales(P); else if (tabActual === 'din') drawDin(P); else if (tabActual === 'hist') drawHist(); else if (tabActual === 'mkt') drawMkt(); else if (tabActual === 'ads') drawAds(P); else if (tabActual === 'conc') drawConc();
 }
 $id('b-per-x').addEventListener('click', () => elegirPeriodo('30'));
 $id('b-todo').addEventListener('click', () => traerTodo(true));
@@ -3011,6 +3034,9 @@ function drawInicio(P) {
     kpi('Conversión', mkSin || !M.ses ? '—' : f2(tt.v / M.ses), mkSin || !M.ses ? null : delta(tt.v / M.ses, MA && MA.ses ? ta.v / MA.ses : null, 1), 'pedidos sobre sesiones', 'din'),
     kpi('Inversión Google Ads', M.inv ? fCorta(M.inv) : '—', M.inv ? delta(M.inv, MA && MA.n ? MA.inv : null, 0) : null, M.inv && tt.i ? `${fPct(M.inv / tt.i)} de lo vendido en las tiendas` : '', 'din'),
     (() => { const x = sumarAds(P.a, P.b), y = adPrevio(P) ? sumarAds(P.pa, P.pb) : null, v = ventasML(P.a, P.b); return kpi('Inversión Mercado Ads', x.inv ? fCorta(x.inv) : '—', x.inv ? delta(x.inv, y && y.inv, 0) : null, x.inv && v ? `${fPct(x.inv / v)} de lo vendido en Mercado Libre` : AD.docs.size ? '' : 'Cargá Mercado Ads en Fuentes de datos', 'ads'); })());
+  // una por área, para que no se repita el mismo tema
+  const pr = []; for (const o of conclusiones()) if (o.sev !== 'info' && pr.length < 4 && pr.filter((x) => x.area === o.area).length < 1) pr.push(o);
+  $id('in-con-c').hidden = !pr.length; $id('in-con').replaceChildren(...pr.map((o) => { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('span', 'con-a', o.area), el('b', '', o.t)); b.addEventListener('click', () => { conArea = o.area; irA('conc'); }); li.append(b); return li; }));
   const cs = [...T.c].filter((x) => x[1].i || x[1].u).sort((a, b) => b[1].i - a[1].i);
   $id('t-in-can').replaceChildren(...(cs.length ? cs.map(([c, o]) => fila([barra(c, T.i ? o.i / T.i : 0), fInt(o.v), fCorta(o.i), T.i ? fPct(o.i / T.i) : '—', delta(o.i, A ? ((A.c.get(c) || {}).i || 0) : null, 1)], '', () => { canalDet = c; irA('canales'); })) : [vaciaFila(5, 'Sin ventas en estas fechas.')]));
   const L = lineasDe(P.a, P.b); $id('t-in-sku').replaceChildren(...filasSku(L, 8, T.i)); $id('t-in-env').replaceChildren(...filasEnvio(L, 6));
@@ -3169,6 +3195,165 @@ $id('b-ad-csv').addEventListener('click', () => {
 $id('b-adt-csv').addEventListener('click', () => {
   const t = [['MLA', 'SKU', 'Título', 'Campaña', 'Inversión', 'Ingresos', 'ROAS', 'ACOS %', 'Unidades por publicidad', 'Unidades sin publicidad', 'Clics']].concat(adTopF.map((o) => [o.mla, clean(o.sku), clean(o.tit), clean(o.camp), csvNum(o.inv), csvNum(o.ing), csvNum(o.inv ? o.ing / o.inv : null, 2), csvNum(o.ing ? o.inv / o.ing * 100 : null, 2), o.un, o.org, o.clk])).map((a) => a.join('\t')).join('\n');
   saveCSV(t, 'anuncios mercado ads ' + adVent + ' días', 'ad-csv-msg', 'ad-box');
+});
+
+// ====================================================================
+// Conclusiones: reglas sobre ventas, stock, precios y publicidad
+// ====================================================================
+// Cada conclusión: { sev: alta|media|oport|info, area, t: título, d: evidencia, acc: qué hacer, cols, filas (textos), sku: columna 0 es un SKU, ir: sección, imp: plata en juego para ordenar }
+const SEV = { alta: ['Para resolver ya', 0], media: ['Para revisar', 1], oport: ['Oportunidades', 2], info: ['Para tener en cuenta', 3] };
+const AREAS = ['Ventas', 'Stock', 'Precios', 'Publicidad', 'Tiendas propias', 'Datos'];
+let CON = { k: null, L: [] }, conArea = null;
+// mismo producto con código nuevo: ARG-404 y ARG-404-X, BKE-JC-… y BKE-N-JC-…
+const famSku = (s) => String(s).replace(/-X$/, '').replace(/^BKE-N-/, 'BKE-');
+const plu = (n, uno, varios) => n === 1 ? uno : fInt(n) + ' ' + varios;
+const edadDias = (at) => at ? Math.floor((Date.now() - new Date(at).getTime()) / 864e5) : null;
+function conclusiones() {
+  const D = diario(), k = [D.max, AD.stamp, MK.stamp, STOCK_VER, state.stockActualizado, UNI.lines.length, isoDay(new Date())].join('|');
+  if (CON.k === k && CON.uni === UNI) return CON.L;
+  const O = [], add = (o) => O.push({ imp: 0, filas: [], cols: [], ...o });
+  if (!D.max) { CON = { k, uni: UNI, L: O }; return O; }
+  const hoy = isoDay(new Date()), fin = D.max >= hoy ? isoAdd(hoy, -1) : D.max, a30 = isoAdd(fin, -29), pb = isoAdd(a30, -1), pa = isoAdd(pb, -29);
+  const T = sumar(a30, fin), A = pa >= D.min ? sumar(pa, pb) : null, nom = new Map(), cods = new Map();
+  // para comparar se sacan los días de eventos (Cyber, Black Friday, Navidad), que deforman ventas y precios
+  const sinEv = (a, b) => { const t = rango(a, b), r = t.filter((d) => !eventosEn(d, d).length); return r.length >= 8 ? r : t; }, N1 = sinEv(a30, fin), N0 = A ? sinEv(pa, pb) : [];
+  const sumL = (ds, f) => { let i = 0, u = 0, v = 0; for (const d of ds) { const x = D.m.get(d); if (x) for (const [c, y] of x.c) if (!f || f(c)) { i += y.i; u += y.u; v += y.v; } } return { i, u, v }; };
+  const B1 = sumL(N1), B0 = sumL(N0), g = B0.i ? (B1.i / N1.length) / (B0.i / N0.length) : null, cmp = `Se comparan ${N1.length} días comunes del ${dm(N1[0])} al ${dm(N1[N1.length - 1])} con ${N0.length} del período anterior, sin contar los eventos.`;
+  // ventas por producto, con canal, en una lista de días
+  const porSku = (ds, canal) => { const m = new Map(); for (const d of ds) { const x = D.m.get(d); if (x) for (const l of x.L) { const c = canalKey(l); if (canal && c !== canal) continue; const f = famSku(l.sku); let s = m.get(f); if (!s) { s = { i: 0, u: 0, c: new Map() }; m.set(f, s); } s.i += l.ingresos; s.u += l.unidades; if (l.titulo && !nom.has(f)) nom.set(f, l.titulo); cods.set(l.sku, (cods.get(l.sku) || 0) + l.ingresos); let y = s.c.get(c); if (!y) { y = { i: 0, u: 0 }; s.c.set(c, y); } y.i += l.ingresos; y.u += l.unidades; } } return m; };
+  const S1 = porSku(rango(a30, fin)); const S90 = porSku(rango(isoAdd(fin, -89) < D.min ? D.min : isoAdd(fin, -89), fin)), F1 = porSku(N1), F0 = porSku(N0);
+  // código para mostrar: el que más vendió en los últimos 30 días
+  const jun = new Map(); for (const s of [...cods.keys(), ...Object.keys(state.stock)]) { const f = famSku(s); if (!jun.has(f)) jun.set(f, new Set()); jun.get(f).add(s); }
+  const mos = new Map(), ult = new Map(); for (const l of lineasDe(a30, fin)) ult.set(l.sku, (ult.get(l.sku) || 0) + l.ingresos);
+  const cod = (f) => { if (!mos.has(f)) mos.set(f, [...(jun.get(f) || [f])].sort((x, y) => (ult.get(y) || 0) - (ult.get(x) || 0) || (cods.get(y) || 0) - (cods.get(x) || 0))[0]); return mos.get(f); };
+  const tit = (s) => nom.get(s) || state.skuTit[cod(s)] || '', pctv = (x) => (x > 0 ? '+' : '') + Math.round(x * 100) + '%';
+  const per = `${dm(a30)} al ${dm(fin)}`, evs = A ? [...new Set(eventosEn(pa, pb))].filter((e) => !eventosEn(a30, fin).includes(e)) : [];
+
+  // ---------- stock ----------
+  const edad = edadDias(state.stockActualizado), hayStock = Object.keys(state.stock).length > 0, viejo = edad != null && edad > 7;
+  const vend = new Map(); if (hayStock && state.stockActualizado) for (const l of lineasDe(isoDay(new Date(state.stockActualizado)), D.max)) { const f = famSku(l.sku); vend.set(f, (vend.get(f) || 0) + l.unidades); }
+  const cargado = new Map(); for (const [s, n] of Object.entries(state.stock)) { const f = famSku(s); cargado.set(f, (cargado.get(f) || 0) + n); }
+  // stock de hoy: lo cargado menos lo vendido desde entonces. Si da negativo hubo ingresos que no conocemos.
+  const stk = (s) => { const x = cargado.get(famSku(s)); if (x == null) return null; const r = x - (vend.get(s) || 0); return r < 0 ? null : r; };
+  const ritmo = (s) => ((S1.get(s) || {}).u || 0) / 30, est = viejo ? ` Es una estimación: el stock cargado es del ${dm(isoDay(new Date(state.stockActualizado)))} y se le restó lo vendido desde entonces.` : '';
+  if (hayStock) {
+    const q = [...S1].map(([s, o]) => ({ s, o, st: stk(s), r: ritmo(s) })).filter((x) => x.st != null && x.r >= 0.2 && x.st / x.r < 15).map((x) => ({ ...x, dias: x.st / x.r, mes: x.o.i })).sort((x, y) => y.mes - x.mes);
+    if (q.length) add({ sev: viejo ? 'media' : 'alta', area: 'Stock', t: `${plu(q.length, 'Un producto que se vende bien se queda', 'productos que se venden bien se quedan')} sin stock en menos de 15 días`, d: `Juntos vendieron ${fM(d3.sum(q, (x) => x.mes))} en los últimos 30 días.${est}`, acc: viejo ? 'Subí el stock actual para confirmarlo antes de reponer.' : 'Reponé primero los de arriba, que son los que más facturan. Si no llega la mercadería, bajales la publicidad.', cols: ['Producto', 'Stock', 'Unid. por día', 'Alcanza para', 'Ventas 30 días'], filas: q.map((x) => [cod(x.s), fInt(x.st), f1d(x.r), x.st ? Math.round(x.dias) + ' días' : 'agotado', fCorta(x.mes)]), sku: 1, ir: 'stock', imp: d3.sum(q, (x) => x.mes) });
+    const inm = [...cargado.keys()].map((s) => { const st = stk(s), o = S90.get(s), pr = o && o.u ? o.i / o.u : null, r = (o ? o.u : 0) / 90; return { s, st, r, pr, dias: r ? st / r : Infinity, val: st && pr ? st * pr : 0 }; }).filter((x) => x.st >= 10 && x.dias > 180);
+    const lento = inm.filter((x) => x.r > 0).sort((x, y) => y.val - x.val), nada = inm.filter((x) => !x.r).sort((x, y) => y.st - x.st);
+    if (lento.length) add({ sev: 'oport', area: 'Stock', t: `Hay stock para más de 6 meses en ${plu(lento.length, 'un producto', 'productos')}`, d: `Valen ${fM(d3.sum(lento, (x) => x.val))} a precio de venta.${est}`, acc: 'Son los candidatos para promociones, combos, más cuotas o publicidad.', cols: ['Producto', 'Stock', 'Unid. en 90 días', 'Alcanza para', 'Valor a precio de venta'], filas: lento.map((x) => [cod(x.s), fInt(x.st), fInt(x.r * 90), x.dias > 730 ? 'más de 2 años' : Math.round(x.dias / 30) + ' meses', fCorta(x.val)]), sku: 1, ir: 'stock', imp: d3.sum(lento, (x) => x.val) * 0.2 });
+    if (nada.length) add({ sev: 'media', area: 'Stock', t: `${plu(nada.length, 'Un producto con stock no vendió', 'productos con stock no vendieron')} nada en 90 días`, d: `Suman ${fInt(d3.sum(nada, (x) => x.st))} unidades.${est}`, acc: 'Revisá si están publicados, con precio y fotos. Si lo están, conviene liquidarlos.', cols: ['SKU', 'Producto', 'Stock'], filas: nada.map((x) => [cod(x.s), tit(x.s), fInt(x.st)]), sku: 1, ir: 'stock', imp: d3.sum(nada, (x) => x.st) * 1000 });
+  }
+
+  // ---------- ventas ----------
+  if (g) {
+    const n1 = N1.length, n0 = N0.length, dia = B1.i / n1, pr = (o) => o && o.u ? o.i / o.u : null;
+    const q = [...F0].map(([s, o]) => { const x = F1.get(s) || { i: 0, u: 0 }, a = o.i / n0, n = x.i / n1; return { s, a, n, falta: (a * g - n) * 30, st: stk(s), sub: pr(x) && pr(o) ? pr(x) / pr(o) - 1 : null }; }).filter((x) => x.n < x.a * g * 0.5 && x.falta > dia * 30 * 0.002).sort((x, y) => y.falta - x.falta);
+    const gen = `En días comunes, las ventas totales variaron ${pctv(g - 1)}. ${cmp}`, cols = ['Producto', 'Vendía por día', 'Vende por día', 'Variación', 'Stock', 'Precio'];
+    const ff = (L) => L.map((x) => [cod(x.s), fCorta(x.a), fCorta(x.n), pctv(x.n / x.a - 1), x.st == null ? '—' : fInt(x.st), x.sub == null ? '—' : Math.abs(x.sub) < 0.03 ? 'igual' : pctv(x.sub)]);
+    const con = q.filter((x) => x.st > 5), sin = q.filter((x) => x.st != null && x.st <= 5), nose = q.filter((x) => x.st == null);
+    if (con.length) add({ sev: 'alta', area: 'Ventas', t: `${plu(con.length, 'Un producto se vende', 'productos se venden')} mucho menos que antes y ${con.length === 1 ? 'tiene' : 'tienen'} stock`, d: `Si hubieran seguido el ritmo general, venderían ${fM(d3.sum(con, (x) => x.falta))} más por mes. ${gen}${est}`, acc: 'No es falta de mercadería: revisá si la publicación está activa y ganando en catálogo, si subió el precio o si se le cortó la publicidad.', cols, filas: ff(con), sku: 1, ir: 'sku', imp: d3.sum(con, (x) => x.falta) });
+    if (sin.length) add({ sev: viejo ? 'media' : 'alta', area: 'Stock', t: `${plu(sin.length, 'Un producto dejó', 'productos dejaron')} de vender por falta de stock`, d: `Vendían ${fM(d3.sum(sin, (x) => x.falta))} por mes más que ahora. ${gen}${est}`, acc: 'Si vas a reponer, empezá por los de arriba. Si se discontinuaron, sacalos de las campañas.', cols, filas: ff(sin), sku: 1, ir: 'stock', imp: d3.sum(sin, (x) => x.falta) });
+    if (nose.length) add({ sev: 'media', area: 'Ventas', t: `${plu(nose.length, 'Un producto cayó', 'productos cayeron')} mucho y no se sabe si ${nose.length === 1 ? 'tiene' : 'tienen'} stock`, d: `Son ${fM(d3.sum(nose, (x) => x.falta))} menos por mes. ${gen} No figuran en el stock cargado, o vendieron más de lo que decía la planilla.`, acc: 'Con un stock actualizado se puede saber si falta mercadería o si el problema es la publicación.', cols, filas: ff(nose), sku: 1, ir: 'sku', imp: d3.sum(nose, (x) => x.falta) });
+    const up = [...F1].map(([s, o]) => { const p = ((F0.get(s) || {}).i || 0) / n0, n = o.i / n1; return { s, n, a: p, mas: (n - p * g) * 30, st: stk(s) }; }).filter((x) => x.mas > dia * 30 * 0.003 && x.n > 1.5 * x.a * g && x.n > 1.2 * x.a).sort((x, y) => y.mas - x.mas);
+    if (up.length) add({ sev: 'oport', area: 'Ventas', t: `${plu(up.length, 'Un producto viene', 'productos vienen')} creciendo mucho más que el resto`, d: gen, acc: 'Asegurá el stock y dales más publicidad mientras dura el impulso.', cols: ['Producto', 'Vendía por día', 'Vende por día', 'Variación', 'Stock'], filas: up.map((x) => [cod(x.s), x.a ? fCorta(x.a) : 'sin ventas', fCorta(x.n), x.a ? pctv(x.n / x.a - 1) : 'nuevo', x.st == null ? '—' : fInt(x.st)]), sku: 1, ir: 'sku', imp: d3.sum(up, (x) => x.mas) });
+    // canales, cada uno hasta donde llegan sus datos
+    const M = excelMax(), cs = [...new Set([...T.c.keys(), ...A.c.keys()])].map((c) => { const ok = (d) => !sinDato(c, d), d1 = N1.filter(ok), d0 = N0.filter(ok); return { c, n: d1.length ? sumL(d1, (x) => x === c).i / d1.length : null, p: d0.length ? sumL(d0, (x) => x === c).i / d0.length : 0 }; }).filter((x) => x.n != null && x.p > dia * 0.004);
+    const cae = cs.filter((x) => x.n < x.p * g * 0.7).sort((x, y) => (y.p * g - y.n) - (x.p * g - x.n));
+    if (cae.length) add({ sev: 'media', area: 'Ventas', t: `${plu(cae.length, 'Un canal cayó', 'canales cayeron')} más que el total`, d: gen, acc: 'Revisá publicaciones activas, precios y si terminó alguna campaña o financiación del canal.', cols: ['Canal', 'Vendía por día', 'Vende por día', 'Variación'], filas: cae.map((x) => [x.c, fCorta(x.p), fCorta(x.n), pctv(x.n / x.p - 1)]), ir: 'canales', imp: d3.sum(cae, (x) => x.p * g - x.n) * 30 });
+  }
+  // devoluciones: ventas de hace 30 a 120 días, que ya tuvieron tiempo de devolverse
+  {
+    const b = isoAdd(fin, -30), a = isoAdd(fin, -120), S = porSku(rango(a, b)), dv = new Map(); let td = 0, tu = 0;
+    for (const l of UNI.devs || []) if (okDate(l.fecha)) { const f = iso(l.fecha); if (f >= a && f <= b) { const k2 = famSku(l.sku); dv.set(k2, (dv.get(k2) || 0) + l.unidades); td += l.unidades; } }
+    for (const o of S.values()) tu += o.u; const med = tu + td ? td / (tu + td) : 0;
+    const q = [...dv].map(([s, d]) => { const o = S.get(s) || { u: 0, i: 0 }; return { s, d, tot: o.u + d, p: d / (o.u + d), pl: o.u ? d * o.i / o.u : 0 }; }).filter((x) => x.d >= 4 && x.tot >= 15 && x.p >= Math.max(0.05, med * 2)).sort((x, y) => y.pl - x.pl);
+    if (q.length) add({ sev: 'media', area: 'Ventas', t: `${plu(q.length, 'Un producto se devuelve', 'productos se devuelven')} más del doble que el promedio`, d: `El promedio es ${fPct(med)}. Se miran las ventas del ${dm(a)} al ${dm(b)}, que ya tuvieron tiempo de devolverse.`, acc: 'Buscá el motivo en los reclamos: suele ser embalaje, medidas mal informadas o una falla que se repite.', cols: ['SKU', 'Producto', 'Vendidas', 'Devueltas', '% devolución'], filas: q.map((x) => [cod(x.s), tit(x.s), fInt(x.tot), fInt(x.d), fPct(x.p)]), sku: 1, ir: 'sku', imp: d3.sum(q, (x) => x.pl) });
+  }
+  // productos fuertes que faltan en canales
+  {
+    const cat = new Map(); for (const [s, o] of S90) for (const c of o.c.keys()) { if (!cat.has(c)) cat.set(c, new Set()); cat.get(c).add(s); }
+    const MKP = [...cat].filter(([c, x]) => !['Mercado Libre', 'Tienda Bebesit', 'Tienda Randers'].includes(c) && x.size >= 15).map((x) => x[0]);
+    const q = [...S90].sort((x, y) => y[1].i - x[1].i).slice(0, 25).map(([s, o]) => ({ s, i: o.i, f: MKP.filter((c) => !o.c.has(c)) })).filter((x) => x.f.length >= Math.max(1, Math.ceil(MKP.length / 3)));
+    if (MKP.length && q.length) add({ sev: 'oport', area: 'Ventas', t: `${fInt(q.length)} de tus 25 productos más vendidos no tuvieron ventas en varios canales`, d: `Se miran los últimos 90 días en ${MKP.join(', ')}.`, acc: 'Confirmá si están publicados ahí. Si no, son los primeros para sumar.', cols: ['SKU', 'Producto', 'Ventas 90 días', 'Sin ventas en'], filas: q.map((x) => [cod(x.s), tit(x.s), fCorta(x.i), x.f.join(', ')]), sku: 1, ir: 'canales', imp: d3.sum(q, (x) => x.i) * 0.03 });
+  }
+  { const [s, o] = [...S1].sort((x, y) => y[1].i - x[1].i)[0] || [], c = [...T.c].sort((x, y) => y[1].i - x[1].i)[0]; if (s && (o.i / T.i > 0.12 || c[1].i / T.i > 0.6)) add({ sev: 'info', area: 'Ventas', t: `${c[0]} concentra el ${fPct(c[1].i / T.i)} de las ventas y ${cod(s)} el ${fPct(o.i / T.i)}`, d: `Datos del ${per}.`, acc: 'Un cambio de comisión, una suspensión o un quiebre de stock ahí pega en todo el negocio. Conviene tener un plan alternativo.', ir: 'inicio' }); }
+
+  // ---------- precios ----------
+  {
+    const m = (s, c) => { const y = (S1.get(s) || { c: new Map() }).c.get(c); return y && y.u >= 2 ? y.i / y.u : null; };
+    for (const [c, sev] of [['Tienda Randers', 'media'], ['Tienda Bebesit', 'media']]) {
+      const q = [...S1].map(([s, o]) => ({ s, ml: m(s, 'Mercado Libre'), t: m(s, c), i: o.i })).filter((x) => x.ml && x.t).map((x) => ({ ...x, d: x.t / x.ml - 1 })), car = q.filter((x) => x.d > 0.05).sort((x, y) => y.i - x.i), bar = q.filter((x) => x.d < -0.2).sort((x, y) => y.i - x.i);
+      const f = (L) => L.map((x) => [cod(x.s), fARS(x.ml), fARS(x.t), pctv(x.d), fCorta(x.i)]), cols = ['Producto', 'Mercado Libre', c, 'Diferencia', 'Ventas totales 30 días'];
+      if (car.length) add({ sev, area: 'Precios', t: `${plu(car.length, 'Un producto se vendió más caro', 'productos se vendieron más caros')} en ${c} que en Mercado Libre`, d: `Precio promedio cobrado por unidad, del ${per}.`, acc: 'El que compara termina comprando en Mercado Libre, donde pagás comisión. Si la diferencia no se explica por cuotas o envío incluidos, acercá el precio o sumá un beneficio en la tienda.', cols, filas: f(car), sku: 1, imp: d3.sum(car, (x) => x.i) * 0.05 });
+      if (bar.length) add({ sev: 'info', area: 'Precios', t: `${plu(bar.length, 'Un producto se vendió', 'productos se vendieron')} al menos 20% más barato${bar.length === 1 ? '' : 's'} en ${c} que en Mercado Libre`, d: `Precio promedio cobrado por unidad, del ${per}. En Mercado Libre el precio suele incluir comisión y cuotas.`, acc: 'Fijate si la diferencia supera la comisión: puede haber margen para subir la tienda, o un descuento que quedó activo.', cols, filas: f(bar), sku: 1, imp: d3.sum(bar, (x) => x.i) * 0.03 });
+    }
+    // suba de precio con caída de unidades, dentro de Mercado Libre
+    if (g) {
+      const n = porSku(N1, 'Mercado Libre'), p = porSku(N0, 'Mercado Libre'), k1 = N1.length, k0 = N0.length, sU = (m) => d3.sum([...m.values()], (x) => x.u), gu = (sU(n) / k1) / (sU(p) / k0 || 1);
+      const q = [...p].map(([s, o]) => { const x = n.get(s); return x && x.u >= 2 && o.u >= 8 ? { s, p0: o.i / o.u, p1: x.i / x.u, u0: o.u / k0 * 30, u1: x.u / k1 * 30 } : null; }).filter((x) => x && x.p1 / x.p0 > 1.08 && x.u1 < x.u0 * gu * 0.75).map((x) => ({ ...x, pl: (x.u0 * gu - x.u1) * x.p1 })).sort((x, y) => y.pl - x.pl);
+      if (q.length) add({ sev: 'media', area: 'Precios', t: `${plu(q.length, 'Un producto subió', 'productos subieron')} de precio en Mercado Libre y ${q.length === 1 ? 'perdió' : 'perdieron'} ventas`, d: `Cayeron en unidades más que el resto del canal, que varió ${pctv(gu - 1)}. ${cmp}`, acc: 'Compará con la competencia. Si estás por encima, probá volver al precio anterior en los de más venta.', cols: ['Producto', 'Precio antes', 'Precio ahora', 'Cambio', 'Unid. por mes antes', 'Unid. por mes ahora'], filas: q.map((x) => [cod(x.s), fARS(x.p0), fARS(x.p1), pctv(x.p1 / x.p0 - 1), fInt(Math.round(x.u0)), fInt(Math.round(x.u1))]), sku: 1, ir: 'sku', imp: d3.sum(q, (x) => x.pl) });
+    }
+  }
+
+  // ---------- Mercado Ads ----------
+  const AL = adsLineas(), camps = (AD.top && AD.top.camps) || {};
+  if (AL.max) {
+    const b = AL.max >= hoy ? isoAdd(hoy, -1) : AL.max, a = isoAdd(b, -13), G = d3.rollups(rango(a, b).flatMap((d) => AL.d.get(d) || []).filter((l) => l.t === 'pa'), (w) => ({ c: (camps[w[0].id] || {}).n || w[0].c, k: camps[w[0].id] || {}, inv: d3.sum(w, (l) => l.inv), ing: d3.sum(w, (l) => l.ing) }), (l) => l.id).map((x) => x[1]), tot = d3.sum(G, (x) => x.inv);
+    const lt = `Datos del ${dm(a)} al ${dm(b)}. Las ventas de los últimos días todavía se pueden sumar.`, cols = ['Campaña', 'Inversión', 'Ingresos', 'ROAS', 'Objetivo'], f = (L) => L.map((x) => [x.c, fCorta(x.inv), fCorta(x.ing), f1d(x.ing / x.inv), f1d(x.k.obj)]);
+    const mal = G.filter((x) => x.k.obj && x.k.st !== 'paused' && x.inv > tot * 0.01 && x.ing / x.inv < x.k.obj * 0.8).sort((x, y) => y.inv - x.inv);
+    if (mal.length) add({ sev: 'alta', area: 'Publicidad', t: `${plu(mal.length, 'Una campaña de Mercado Ads rinde', 'campañas de Mercado Ads rinden')} bastante menos que su ROAS objetivo`, d: `Se llevan ${fCorta(d3.sum(mal, (x) => x.inv))}, el ${fPct(d3.sum(mal, (x) => x.inv) / tot)} de la inversión. ${lt}`, acc: 'Sacá los anuncios que gastan sin vender y revisá precio y stock de los que quedan antes de sumar presupuesto.', cols, filas: f(mal), ir: 'ads', imp: d3.sum(mal, (x) => x.inv * x.k.obj - x.ing) });
+    const nd = rango(a, b).length, bien = G.filter((x) => x.k.obj && x.k.pre && x.k.st !== 'paused' && x.ing / x.inv > x.k.obj * 1.2 && x.inv / nd > x.k.pre * 0.8).sort((x, y) => y.ing - x.ing);
+    if (bien.length) add({ sev: 'oport', area: 'Publicidad', t: `${bien.length === 1 ? 'Una campaña supera' : fInt(bien.length) + ' campañas superan'} su objetivo y gasta${bien.length === 1 ? '' : 'n'} casi todo el presupuesto`, d: lt, acc: 'Subiles el presupuesto diario de a poco (15 a 20% por vez) y controlá que el ROAS se sostenga.', cols: ['Campaña', 'Inversión por día', 'Presupuesto diario', 'ROAS', 'Objetivo'], filas: bien.map((x) => [x.c, fARS(x.inv / nd), fARS(x.k.pre), f1d(x.ing / x.inv), f1d(x.k.obj)]), ir: 'ads', imp: d3.sum(bien, (x) => x.ing) * 0.15 });
+    const V = AD.top && AD.top.v && AD.top.v[30]; if (V) {
+      const R = V.f.map((t) => { const r = JSON.parse(t), p = state.pubs[String(r[0]).toUpperCase()]; return { mla: r[0], tit: r[1], inv: r[2], ing: r[3], un: r[6], sku: p && p.skus.length ? p.skus[0] : '' }; }), pr = d3.sum(R, (x) => x.ing) / (d3.sum(R, (x) => x.inv) || 1);
+      const q = R.filter((x) => x.inv > 80000 && x.ing / x.inv < pr * 0.4).sort((x, y) => y.inv - x.inv);
+      if (q.length) add({ sev: 'media', area: 'Publicidad', t: `${plu(q.length, 'Un anuncio gastó', 'anuncios gastaron')} ${fCorta(d3.sum(q, (x) => x.inv))} con muy poco retorno`, d: `Su ROAS es menos de la mitad del promedio de los anuncios principales (${f1d(pr)}). Datos del ${dm(V.a)} al ${dm(V.b)}.`, acc: 'Pausalos o pasalos a una campaña aparte con objetivo más exigente.', cols: ['SKU', 'MLA', 'Producto', 'Inversión', 'Ingresos', 'ROAS'], filas: q.map((x) => [x.sku || '—', x.mla, x.tit, fCorta(x.inv), fCorta(x.ing), f1d(x.ing / x.inv)]), sku: 1, ir: 'ads', imp: d3.sum(q, (x) => x.inv) * 3 });
+      const sk = d3.rollups(R.filter((x) => x.sku), (w) => ({ s: famSku(w[0].sku), inv: d3.sum(w, (x) => x.inv) }), (x) => famSku(x.sku)).map((x) => ({ ...x[1], st: stk(x[0]), r: ritmo(x[0]) })).filter((x) => x.st != null && x.r > 0 && x.st / x.r < 10).sort((x, y) => y.inv - x.inv);
+      if (sk.length) add({ sev: viejo ? 'info' : 'alta', area: 'Publicidad', t: `Estás invirtiendo en ${plu(sk.length, 'un producto que tiene', 'productos que tienen')} stock para menos de 10 días`, d: `Se llevaron ${fCorta(d3.sum(sk, (x) => x.inv))} de publicidad en 30 días.${est}`, acc: 'Bajá la inversión hasta que entre mercadería, o pasala a productos parecidos con stock.', cols: ['Producto', 'Inversión 30 días', 'Stock', 'Alcanza para'], filas: sk.map((x) => [cod(x.s), fCorta(x.inv), fInt(x.st), x.st ? Math.round(x.st / x.r) + ' días' : 'agotado']), sku: 1, ir: 'ads', imp: d3.sum(sk, (x) => x.inv) * 2 });
+    }
+    if (g && N0[0] >= AL.min) { const ml = (c) => c === 'Mercado Libre', z = (ds) => { const t = { inv: 0 }; for (const d of ds) for (const l of AL.d.get(d) || []) t.inv += l.inv; return t.inv; }, x1 = z(N1) / N1.length, x0 = z(N0) / N0.length, v1 = sumL(N1, ml).i / N1.length, v0 = sumL(N0, ml).i / N0.length, t1 = x1 / v1, t0 = x0 / v0; if (v1 && v0 && t0 && Math.abs(t1 / t0 - 1) > 0.12) add({ sev: t1 > t0 ? 'media' : 'info', area: 'Publicidad', t: `La publicidad ${t1 > t0 ? 'pesa más' : 'pesa menos'}: ${f2(t1)} de lo vendido en Mercado Libre, contra ${f2(t0)} antes`, d: `Por día, la inversión varió ${pctv(x1 / x0 - 1)} y las ventas ${pctv(v1 / v0 - 1)}. ${cmp}`, acc: t1 > t0 ? 'Si la tendencia sigue, el margen se achica. Empezá por las campañas y anuncios que menos rinden.' : 'Hay lugar para invertir un poco más en lo que ya rinde.', ir: 'din', imp: Math.abs(t1 - t0) * v1 * 30 }); }
+  }
+  // ---------- tiendas propias y Google ----------
+  if (MK.docs.size) {
+    for (const q of MK_MARCAS) {
+      const c = MK_TIENDA[q], ses = new Map(); let chk = 0, comp = 0, tS = 0, tC = 0; const cam = new Map();
+      for (const [id, doc] of MK.docs) { if (!id.startsWith(q.toLowerCase() + '-')) continue; for (const t of doc.dia || []) { const r = JSON.parse(t); if (r[0] < a30 || r[0] > fin) continue; let x = ses.get(r[1]); if (!x) { x = { s: 0, c: 0, i: 0 }; ses.set(r[1], x); } x.s += r[2]; x.c += r[5]; x.i += r[6]; chk += r[4]; comp += r[5]; tS += r[2]; tC += r[5]; } for (const t of doc.pauta || []) { const r = JSON.parse(t); if (r[0] < a30 || r[0] > fin) continue; let x = cam.get(r[1]); if (!x) { x = { v: 0, i: 0, n: 0 }; cam.set(r[1], x); } x.v += r[2]; x.i += r[6]; x.n += r[5]; } }
+      if (comp > 5 && chk < comp) add({ sev: 'media', area: 'Tiendas propias', t: `${c} no está midiendo bien el inicio de compra`, d: `Analytics registró ${fInt(chk)} inicios de compra y ${fInt(comp)} compras en 30 días. No puede haber menos inicios que compras.`, acc: 'Pedile a quien maneja la pauta que revise el evento "begin_checkout": las campañas optimizan con ese dato.', ir: 'mkt', imp: 2e6 });
+      const ps = ses.get('Paid Social'); if (ps && tS && ps.s / tS > 0.2 && tC && ps.c / tC < ps.s / tS * 0.6) add({ sev: 'media', area: 'Tiendas propias', t: `Las redes pagas traen el ${fPct(ps.s / tS)} de las visitas de ${c} y el ${fPct(ps.c / tC)} de las compras`, d: `Convierten ${f2(ps.c / ps.s)}; el resto del tráfico, ${f2((tC - ps.c) / (tS - ps.s))}. Datos del ${per}, según Analytics.`, acc: 'Es esperable que conviertan menos, porque llegan antes en la decisión. Aun así, revisá públicos y a qué página llevan los anuncios. Falta conectar Meta para ver cuánto cuesta cada venta.', cols: ['Canal', 'Sesiones', 'Compras', 'Conversión', 'Ingresos'], filas: [...ses].sort((x, y) => y[1].s - x[1].s).slice(0, 8).map(([k, x]) => [MK_CANAL[k] || k, fInt(x.s), fInt(x.c), f2(x.s ? x.c / x.s : null), fCorta(x.i)]), ir: 'mkt', imp: ps.i });
+      const gm = [...cam].filter((x) => x[1].v > 100000 && x[1].i / x[1].v < 3).sort((x, y) => y[1].v - x[1].v);
+      if (gm.length) add({ sev: 'alta', area: 'Publicidad', t: `${gm.length === 1 ? 'Una campaña de Google Ads de' : fInt(gm.length) + ' campañas de Google Ads de'} ${q} casi no devuelve${gm.length === 1 ? '' : 'n'} lo invertido`, d: `Gastaron ${fCorta(d3.sum(gm, (x) => x[1].v))} en 30 días, con ROAS menor a 3 según Analytics.`, acc: 'Antes de cortarlas, compará con las conversiones que muestra Google Ads: Analytics le asigna la venta al último clic y puede quedarse corto en remarketing.', cols: ['Campaña', 'Inversión', 'Compras', 'Ingresos', 'ROAS'], filas: gm.map(([n, x]) => [n, fCorta(x.v), fInt(x.n), fCorta(x.i), f1d(x.i / x.v)]), ir: 'mkt', imp: d3.sum(gm, (x) => x[1].v) * 3 });
+      if (g) { const D2 = mktDiario()[q], w = (ds) => { let x = 0; for (const d of ds) x += (D2.get(d) || {}).ses || 0; return x; }, s1 = w(N1), s0 = w(N0), v1 = sumL(N1, (x) => x === c), v0 = sumL(N0, (x) => x === c); if (s1 && s0 && v0.v >= 15) { const c1 = v1.v / s1, c0 = v0.v / s0; if (c1 < c0 * 0.8) add({ sev: 'media', area: 'Tiendas propias', t: `${c} convierte menos: ${f2(c1)} contra ${f2(c0)} antes`, d: `Por día, las sesiones variaron ${pctv((s1 / N1.length) / (s0 / N0.length) - 1)} y los pedidos ${pctv((v1.v / N1.length) / (v0.v / N0.length) - 1)}. ${cmp}`, acc: 'La gente entra pero no compra: revisá precio contra Mercado Libre, costo y plazo de envío, y stock de lo más visitado.', ir: 'din', imp: v1.v ? (c0 - c1) * s1 / N1.length * 30 * (v1.i / v1.v) : 0 }); } }
+    }
+  }
+  // ---------- datos ----------
+  if (!hayStock || edad > 7) add({ sev: 'media', area: 'Datos', t: hayStock ? `El stock cargado tiene ${fInt(edad)} días` : 'No hay stock cargado', d: 'Las alertas de quiebre y sobrestock dependen de ese archivo.', acc: 'Subí la planilla de stock en Stock y proyección, idealmente una vez por semana.', ir: 'stock', imp: 1e6 });
+  { const M = excelMax(); if (M && M < isoAdd(hoy, -4)) add({ sev: 'info', area: 'Datos', t: `El Excel de Pedidos llega hasta el ${dm(M)}`, d: 'Fravega, Provincia, BNA y los demás canales del Excel no tienen ventas después de esa fecha.', acc: 'Subí un Excel nuevo en Fuentes de datos.', ir: 'datos' }); }
+  O.sort((x, y) => SEV[x.sev][1] - SEV[y.sev][1] || y.imp - x.imp);
+  CON = { k, uni: UNI, L: O }; return O;
+}
+function tarjetaCon(o, abierta) {
+  const d = el('details', 'card con ' + o.sev); d.open = !!abierta; const s = el('summary'), h = el('div', 'con-h'); h.append(el('span', 'con-a', o.area), el('b', '', o.t)); s.append(h); d.append(s);
+  const c = el('div', 'con-c'); c.append(el('p', '', o.d)); const a = el('p', 'con-q'); a.append(el('b', '', 'Qué hacer: '), document.createTextNode(o.acc)); c.append(a);
+  if (o.filas.length) {
+    const w = el('div', 'tx'), t = el('table', 'rank'), th = el('thead'), tr = el('tr'), tb = el('tbody'), txt = new Set(['Producto', 'MLA', 'Sin ventas en', 'SKU', 'Campaña', 'Canal']);
+    o.cols.forEach((x) => tr.append(el('th', txt.has(x) ? '' : 'r', x))); th.append(tr); t.append(th, tb); w.append(t); c.append(w);
+    const pintar = (n) => tb.replaceChildren(...o.filas.slice(0, n).map((f) => { const r = el('tr'); f.forEach((x, i) => { const td = el('td', txt.has(o.cols[i]) ? '' : 'r num'); if (!i && o.sku && x !== '—') { const b = el('button', 'btn-link', x); b.type = 'button'; b.title = 'Ver en Productos'; b.addEventListener('click', () => { irA('sku'); setQuery(x); }); td.append(b); } else td.textContent = x; r.append(td); }); return r; }));
+    pintar(8);
+    if (o.filas.length > 8) { const b = el('button', 'btn ghost', `Ver los ${fInt(o.filas.length)}`); b.type = 'button'; b.addEventListener('click', () => { pintar(o.filas.length); b.remove(); }); c.append(b); }
+  }
+  if (o.ir) { const b = el('button', 'btn-link', 'Ir a ' + VISTAS[o.ir]); b.type = 'button'; b.addEventListener('click', () => irA(o.ir)); const p = el('p'); p.append(b); c.append(p); }
+  d.append(c); return d;
+}
+function drawConc() {
+  const L = conclusiones(), F = L.filter((o) => !conArea || o.area === conArea);
+  chipsDe('con-areas', [[null, `Todas (${L.length})`], ...AREAS.filter((a) => L.some((o) => o.area === a)).map((a) => [a, `${a} (${L.filter((o) => o.area === a).length})`])], conArea, (k) => { conArea = k; drawConc(); });
+  $id('con-lista').replaceChildren(...(F.length ? Object.entries(SEV).flatMap(([k, [t]]) => { const G = F.filter((o) => o.sev === k); if (!G.length) return []; const s = el('section', 'bloque'); s.append(el('h2', '', t), ...G.map((o, i) => tarjetaCon(o, k === 'alta' && i === 0))); return [s]; }) : [el('p', 'note', 'No hay nada para destacar con los datos cargados.')]));
+}
+$id('b-con-csv').addEventListener('click', () => {
+  const t = [['Prioridad', 'Área', 'Conclusión', 'Evidencia', 'Qué hacer', 'Detalle']]; const c = (x) => clean(String(x));
+  for (const o of conclusiones()) { const b = [SEV[o.sev][0], o.area, c(o.t), c(o.d), c(o.acc)]; if (!o.filas.length) t.push([...b, '']); for (const f of o.filas) t.push([...b, c(f.map((x, i) => `${o.cols[i]}: ${x}`).join(' | '))]); }
+  saveCSV(t.map((a) => a.join('\t')).join('\n'), 'conclusiones', 'con-msg', 'con-box');
 });
 
 // ---------- Ventas y marketing ----------
