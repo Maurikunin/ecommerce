@@ -2536,6 +2536,20 @@ async function loadStockEventos() {
 // carga de stock desde archivo
 function stockMsg(txt, bad) { const s = document.getElementById('stock-msg'); s.textContent = txt || ''; s.hidden = !txt; s.classList.toggle('bad', !!bad); }
 function parseStock(wb) {
+  // planilla "Stock Ecommerce": Código y SALDO en la misma fila. Manda la primera hoja que las tenga; las demás son auxiliares.
+  const real = new Map(); for (const k of [...Object.keys(state.skuTit), ...Object.keys(state.stock), ...unify().map((l) => l.sku)]) if (!real.has(k.toLowerCase())) real.set(k.toLowerCase(), k);
+  for (const name of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null });
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const h = Array.from(rows[i] || [], (c) => c == null ? '' : String(c).trim()), cs = h.findIndex((x) => /^(sku|c[oó]digo)$/i.test(x)), cq = h.findIndex((x) => /^saldo$/i.test(x)), cn = h.findIndex((x) => /^(producto|descripci[oó]n)$/i.test(x));
+      if (cs < 0 || cq < 0) continue;
+      const map = {}; const vend = new Set(unify().map((l) => l.sku));
+      rows.slice(i + 1).forEach((r) => { if (!r || r[cs] == null) return; const c = String(r[cs]).trim(), v = toNum(r[cq]); if (!c || v == null) return; const sku = real.get(c.toLowerCase()) || c; if (cn >= 0 && r[cn] && !state.skuTit[sku]) state.skuTit[sku] = String(r[cn]).trim(); map[sku] = (map[sku] || 0) + v; });
+      // los códigos en cero que nunca se vendieron no aportan nada
+      for (const k of Object.keys(map)) if (map[k] <= 0 && !vend.has(k)) delete map[k];
+      if (Object.keys(map).length) return { map, col: h[cq] };
+    }
+  }
   for (const name of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null });
     for (let i = 0; i < Math.min(rows.length, 40); i++) {
@@ -3231,14 +3245,14 @@ function conclusiones() {
 
   // ---------- stock ----------
   const edad = edadDias(state.stockActualizado), hayStock = Object.keys(state.stock).length > 0, viejo = edad != null && edad > 7;
-  const vend = new Map(); if (hayStock && state.stockActualizado) for (const l of lineasDe(isoDay(new Date(state.stockActualizado)), D.max)) { const f = famSku(l.sku); vend.set(f, (vend.get(f) || 0) + l.unidades); }
+  const vend = new Map(); if (hayStock && state.stockActualizado) for (const l of lineasDe(isoDay(new Date(state.stockActualizado)), D.max)) if (l.fecha > new Date(state.stockActualizado)) { const f = famSku(l.sku); vend.set(f, (vend.get(f) || 0) + l.unidades); }
   const cargado = new Map(); for (const [s, n] of Object.entries(state.stock)) { const f = famSku(s); cargado.set(f, (cargado.get(f) || 0) + n); }
   // stock de hoy: lo cargado menos lo vendido desde entonces. Si da negativo hubo ingresos que no conocemos.
-  const stk = (s) => { const x = cargado.get(famSku(s)); if (x == null) return null; const r = x - (vend.get(s) || 0); return r < 0 ? null : r; };
+  const stk = (s) => { const x = cargado.get(famSku(s)); if (x == null) return null; const r = Math.max(0, x) - (vend.get(famSku(s)) || 0); return r < 0 ? (viejo ? null : 0) : r; };
   const ritmo = (s) => ((S1.get(s) || {}).u || 0) / 30, est = viejo ? ` Es una estimación: el stock cargado es del ${dm(isoDay(new Date(state.stockActualizado)))} y se le restó lo vendido desde entonces.` : '';
   if (hayStock) {
     const q = [...S1].map(([s, o]) => ({ s, o, st: stk(s), r: ritmo(s) })).filter((x) => x.st != null && x.r >= 0.2 && x.st / x.r < 15).map((x) => ({ ...x, dias: x.st / x.r, mes: x.o.i })).sort((x, y) => y.mes - x.mes);
-    if (q.length) add({ sev: viejo ? 'media' : 'alta', area: 'Stock', t: `${plu(q.length, 'Un producto que se vende bien se queda', 'productos que se venden bien se quedan')} sin stock en menos de 15 días`, d: `Juntos vendieron ${fM(d3.sum(q, (x) => x.mes))} en los últimos 30 días.${est}`, acc: viejo ? 'Subí el stock actual para confirmarlo antes de reponer.' : 'Reponé primero los de arriba, que son los que más facturan. Si no llega la mercadería, bajales la publicidad.', cols: ['Producto', 'Stock', 'Unid. por día', 'Alcanza para', 'Ventas 30 días'], filas: q.map((x) => [cod(x.s), fInt(x.st), f1d(x.r), x.st ? Math.round(x.dias) + ' días' : 'agotado', fCorta(x.mes)]), sku: 1, ir: 'stock', imp: d3.sum(q, (x) => x.mes) });
+    if (q.length) add({ sev: viejo ? 'media' : 'alta', area: 'Stock', t: `${plu(q.length, 'Un producto que se vende bien se queda', 'productos que se venden bien se quedan')} sin stock en menos de 15 días`, d: `Juntos vendieron ${fM(d3.sum(q, (x) => x.mes))} en los últimos 30 días.${est}`, acc: viejo ? 'Subí el stock actual para confirmarlo antes de reponer.' : 'Reponé primero los de arriba, que son los que más facturan. Si no llega la mercadería, bajales la publicidad.', cols: ['Producto', 'Stock', 'Unid. por día', 'Alcanza para', 'Ventas 30 días'], filas: q.map((x) => [cod(x.s), fInt(x.st), f1d(x.r), x.st ? plu(Math.max(1, Math.round(x.dias)), '1 día', 'días') : 'agotado', fCorta(x.mes)]), sku: 1, ir: 'stock', imp: d3.sum(q, (x) => x.mes) });
     const inm = [...cargado.keys()].map((s) => { const st = stk(s), o = S90.get(s), pr = o && o.u ? o.i / o.u : null, r = (o ? o.u : 0) / 90; return { s, st, r, pr, dias: r ? st / r : Infinity, val: st && pr ? st * pr : 0 }; }).filter((x) => x.st >= 10 && x.dias > 180);
     const lento = inm.filter((x) => x.r > 0).sort((x, y) => y.val - x.val), nada = inm.filter((x) => !x.r).sort((x, y) => y.st - x.st);
     if (lento.length) add({ sev: 'oport', area: 'Stock', t: `Hay stock para más de 6 meses en ${plu(lento.length, 'un producto', 'productos')}`, d: `Valen ${fM(d3.sum(lento, (x) => x.val))} a precio de venta.${est}`, acc: 'Son los candidatos para promociones, combos, más cuotas o publicidad.', cols: ['Producto', 'Stock', 'Unid. en 90 días', 'Alcanza para', 'Valor a precio de venta'], filas: lento.map((x) => [cod(x.s), fInt(x.st), fInt(x.r * 90), x.dias > 730 ? 'más de 2 años' : Math.round(x.dias / 30) + ' meses', fCorta(x.val)]), sku: 1, ir: 'stock', imp: d3.sum(lento, (x) => x.val) * 0.2 });
@@ -3310,7 +3324,7 @@ function conclusiones() {
       const q = R.filter((x) => x.inv > 80000 && x.ing / x.inv < pr * 0.4).sort((x, y) => y.inv - x.inv);
       if (q.length) add({ sev: 'media', area: 'Publicidad', t: `${plu(q.length, 'Un anuncio gastó', 'anuncios gastaron')} ${fCorta(d3.sum(q, (x) => x.inv))} con muy poco retorno`, d: `Su ROAS es menos de la mitad del promedio de los anuncios principales (${f1d(pr)}). Datos del ${dm(V.a)} al ${dm(V.b)}.`, acc: 'Pausalos o pasalos a una campaña aparte con objetivo más exigente.', cols: ['SKU', 'MLA', 'Producto', 'Inversión', 'Ingresos', 'ROAS'], filas: q.map((x) => [x.sku || '—', x.mla, x.tit, fCorta(x.inv), fCorta(x.ing), f1d(x.ing / x.inv)]), sku: 1, ir: 'ads', imp: d3.sum(q, (x) => x.inv) * 3 });
       const sk = d3.rollups(R.filter((x) => x.sku), (w) => ({ s: famSku(w[0].sku), inv: d3.sum(w, (x) => x.inv) }), (x) => famSku(x.sku)).map((x) => ({ ...x[1], st: stk(x[0]), r: ritmo(x[0]) })).filter((x) => x.st != null && x.r > 0 && x.st / x.r < 10).sort((x, y) => y.inv - x.inv);
-      if (sk.length) add({ sev: viejo ? 'info' : 'alta', area: 'Publicidad', t: `Estás invirtiendo en ${plu(sk.length, 'un producto que tiene', 'productos que tienen')} stock para menos de 10 días`, d: `Se llevaron ${fCorta(d3.sum(sk, (x) => x.inv))} de publicidad en 30 días.${est}`, acc: 'Bajá la inversión hasta que entre mercadería, o pasala a productos parecidos con stock.', cols: ['Producto', 'Inversión 30 días', 'Stock', 'Alcanza para'], filas: sk.map((x) => [cod(x.s), fCorta(x.inv), fInt(x.st), x.st ? Math.round(x.st / x.r) + ' días' : 'agotado']), sku: 1, ir: 'ads', imp: d3.sum(sk, (x) => x.inv) * 2 });
+      if (sk.length) add({ sev: viejo ? 'info' : 'alta', area: 'Publicidad', t: `Estás invirtiendo en ${plu(sk.length, 'un producto que tiene', 'productos que tienen')} stock para menos de 10 días`, d: `Se llevaron ${fCorta(d3.sum(sk, (x) => x.inv))} de publicidad en 30 días.${est}`, acc: 'Bajá la inversión hasta que entre mercadería, o pasala a productos parecidos con stock.', cols: ['Producto', 'Inversión 30 días', 'Stock', 'Alcanza para'], filas: sk.map((x) => [cod(x.s), fCorta(x.inv), fInt(x.st), x.st ? plu(Math.max(1, Math.round(x.st / x.r)), '1 día', 'días') : 'agotado']), sku: 1, ir: 'ads', imp: d3.sum(sk, (x) => x.inv) * 2 });
     }
     if (g && N0[0] >= AL.min) { const ml = (c) => c === 'Mercado Libre', z = (ds) => { const t = { inv: 0 }; for (const d of ds) for (const l of AL.d.get(d) || []) t.inv += l.inv; return t.inv; }, x1 = z(N1) / N1.length, x0 = z(N0) / N0.length, v1 = sumL(N1, ml).i / N1.length, v0 = sumL(N0, ml).i / N0.length, t1 = x1 / v1, t0 = x0 / v0; if (v1 && v0 && t0 && Math.abs(t1 / t0 - 1) > 0.12) add({ sev: t1 > t0 ? 'media' : 'info', area: 'Publicidad', t: `La publicidad ${t1 > t0 ? 'pesa más' : 'pesa menos'}: ${f2(t1)} de lo vendido en Mercado Libre, contra ${f2(t0)} antes`, d: `Por día, la inversión varió ${pctv(x1 / x0 - 1)} y las ventas ${pctv(v1 / v0 - 1)}. ${cmp}`, acc: t1 > t0 ? 'Si la tendencia sigue, el margen se achica. Empezá por las campañas y anuncios que menos rinden.' : 'Hay lugar para invertir un poco más en lo que ya rinde.', ir: 'din', imp: Math.abs(t1 - t0) * v1 * 30 }); }
   }
